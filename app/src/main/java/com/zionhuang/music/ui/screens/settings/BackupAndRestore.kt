@@ -80,7 +80,8 @@ fun BackupAndRestore(
             }
         )
         PreferenceEntry(
-            title = { Text("Restore Library from Folder") },
+            title = { Text(stringResource(R.string.restore_library_from_folder)) },
+            description = stringResource(R.string.restore_library_from_folder_desc),
             icon = { Icon(painterResource(R.drawable.sync), null) },
             onClick = {
                 // Opens the system folder picker — no extra permissions required

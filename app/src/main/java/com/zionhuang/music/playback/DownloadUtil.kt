@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import com.zionhuang.innertube.YouTube
+import com.zionhuang.music.R
 import com.zionhuang.music.constants.AudioQuality
 import com.zionhuang.music.constants.AudioQualityKey
 import com.zionhuang.music.db.MusicDatabase
@@ -50,7 +51,7 @@ class DownloadUtil @Inject constructor(
     private val scope = CoroutineScope(Dispatchers.IO)
     private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
     private val audioQuality by enumPreference(context, AudioQualityKey, AudioQuality.AUTO)
-    private val songUrlCache = HashMap<String, Pair<String, Long>>()
+    private val songUrlCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Long>>()
     private val dataSourceFactory = ResolvingDataSource.Factory(
         CacheDataSource.Factory()
             .setCache(playerCache)
@@ -75,8 +76,12 @@ class DownloadUtil @Inject constructor(
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
             val projection = arrayOf(android.provider.MediaStore.MediaColumns._ID)
-            val selection = "${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${android.provider.MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?"
-            val selectionArgs = arrayOf("%InnerTune%", "[$mediaId]%")
+            // Audio rows only: the lyrics .lrc shares the "[id] " prefix and must never be
+            // picked as the track to download.
+            val selection = "${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND " +
+                "${android.provider.MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? AND " +
+                "${android.provider.MediaStore.MediaColumns.MIME_TYPE} LIKE ?"
+            val selectionArgs = arrayOf("%InnerTune%", "[$mediaId]%", "audio/%")
             resolver.query(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, projection, selection, selectionArgs, null)?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     val id = cursor.getLong(0)
@@ -86,7 +91,9 @@ class DownloadUtil @Inject constructor(
             }
         } else {
              val dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "InnerTune")
-             val files = dir.listFiles { _, name -> name.startsWith("[$mediaId]") && name.endsWith(".m4a") }
+             val files = dir.listFiles { _, name ->
+                 name.startsWith("[$mediaId]") && (name.endsWith(".m4a") || name.endsWith(".webm") || name.endsWith(".ogg"))
+             }
              if (files?.isNotEmpty() == true) {
                  return@Factory dataSpec.withUri(files[0].toUri())
              }
@@ -107,23 +114,29 @@ class DownloadUtil @Inject constructor(
             throw PlaybackException(userMessage, null, PlaybackException.ERROR_CODE_REMOTE_ERROR)
         }
 
-        val format =
-            if (playedFormat != null) {
-                playerResponse.streamingData?.adaptiveFormats?.find { it.itag == playedFormat.itag }
-            } else {
-                playerResponse.streamingData?.adaptiveFormats
-                    ?.filter { it.isAudio }
-                    ?.maxByOrNull {
-                        it.bitrate * when (audioQuality) {
-                            AudioQuality.AUTO -> if (connectivityManager.isActiveNetworkMetered) -1 else 1
-                            AudioQuality.HIGH -> 1
-                            AudioQuality.LOW -> -1
-                        } + (if (it.mimeType.startsWith("audio/webm")) 10240 else 0) // prefer opus stream
-                    }
-            }!!.let {
-                // Specify range to avoid YouTube's throttling
-                it.copy(url = "${it.url}&range=0-${it.contentLength ?: 10000000}")
+        // Only direct, unciphered audio URLs can be downloaded. Prefer the format the song was
+        // last played with, then the quality preference; a stored itag the current response
+        // no longer offers (clients differ in their format lists) falls back instead of failing.
+        val audioFormats = playerResponse.streamingData?.adaptiveFormats.orEmpty()
+            .filter { it.isAudio && !it.url.isNullOrBlank() }
+        if (audioFormats.isEmpty()) {
+            throw PlaybackException(context.getString(R.string.error_no_stream), null, PlaybackException.ERROR_CODE_REMOTE_ERROR)
+        }
+        val format = (playedFormat?.let { played -> audioFormats.find { it.itag == played.itag } }
+            ?: audioFormats.maxByOrNull {
+                it.bitrate * when (audioQuality) {
+                    AudioQuality.AUTO -> if (connectivityManager.isActiveNetworkMetered) -1 else 1
+                    AudioQuality.HIGH -> 1
+                    AudioQuality.LOW -> -1
+                } + (if (it.mimeType.startsWith("audio/webm")) 10240 else 0) // prefer opus stream
             }
+            ?: audioFormats.first()
+            ).let {
+            // Specify range to avoid YouTube's throttling
+            val contentLength = it.contentLength
+            it.copy(url = if (contentLength != null && contentLength > 0) "${it.url}&range=0-$contentLength" else it.url)
+        }
+        val formatUrl = format.url!!
 
         database.query {
             upsert(
@@ -131,10 +144,10 @@ class DownloadUtil @Inject constructor(
                     id = mediaId,
                     itag = format.itag,
                     mimeType = format.mimeType.split(";")[0],
-                    codecs = format.mimeType.split("codecs=")[1].removeSurrounding("\""),
+                    codecs = format.mimeType.split("codecs=").getOrNull(1)?.removeSurrounding("\"") ?: "opus",
                     bitrate = format.bitrate,
                     sampleRate = format.audioSampleRate,
-                    contentLength = format.contentLength!!,
+                    contentLength = format.contentLength ?: 0L,
                     loudnessDb = playerResponse.playerConfig?.audioConfig?.loudnessDb
                 )
             )
@@ -142,8 +155,8 @@ class DownloadUtil @Inject constructor(
 
         val expiresInSeconds: Long = playerResponse.streamingData?.expiresInSeconds?.toLong() ?: 21600L
         val safeExpiresAt: Long = System.currentTimeMillis() + (expiresInSeconds * 1000L) - 60_000L
-        songUrlCache[mediaId] = format.url!! to safeExpiresAt
-        dataSpec.withUri(format.url!!.toUri())
+        songUrlCache[mediaId] = formatUrl to safeExpiresAt
+        dataSpec.withUri(formatUrl.toUri())
     }
     val downloadNotificationHelper = DownloadNotificationHelper(context, ExoDownloadService.CHANNEL_ID)
     val downloadManager: DownloadManager = DownloadManager(context, databaseProvider, downloadCache, dataSourceFactory, Executor(Runnable::run)).apply {

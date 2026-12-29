@@ -98,16 +98,16 @@ class BackupRestoreViewModel @Inject constructor(
     fun scanFolder(context: Context, folderUri: android.net.Uri) {
         viewModelScope.launch {
             try {
-                Toast.makeText(context, "Scanning selected folder...", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.scanning_folder), Toast.LENGTH_SHORT).show()
                 val count = libraryScanner.scanFolder(folderUri)
                 if (count > 0) {
-                    Toast.makeText(context, "Restored $count song(s) from folder!", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.restored_songs_from_folder, count), Toast.LENGTH_LONG).show()
                 } else {
-                    Toast.makeText(context, "No new songs found. Make sure you selected the InnerTune folder.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.no_songs_found_in_folder), Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                Toast.makeText(context, "Scan Failed: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.scan_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
             }
         }
     }
