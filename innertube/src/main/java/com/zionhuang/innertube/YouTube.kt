@@ -17,6 +17,9 @@ import com.zionhuang.innertube.models.YouTubeClient.Companion.ANDROID_VR_NO_AUTH
 import com.zionhuang.innertube.models.YouTubeClient.Companion.IOS
 import com.zionhuang.innertube.models.YouTubeClient.Companion.TVHTML5
 import com.zionhuang.innertube.models.YouTubeClient.Companion.TVHTML5_SIMPLY_EMBEDDED_PLAYER
+import com.zionhuang.innertube.models.YouTubeClient.Companion.VISIONOS
+import com.zionhuang.innertube.models.YouTubeClient.Companion.VISIONOS_1_04
+import com.zionhuang.innertube.models.YouTubeClient.Companion.VISIONOS_SAFARI
 import com.zionhuang.innertube.models.YouTubeClient.Companion.WEB
 import com.zionhuang.innertube.models.YouTubeClient.Companion.WEB_REMIX
 import com.zionhuang.innertube.models.YouTubeLocale
@@ -441,25 +444,28 @@ object YouTube {
 
     /**
      * Fetch player response for a video, trying multiple clients in sequence.
-     * Strategy mirrors Estrella-Music (josprox/Estrella-Music):
-     *   1. WEB_REMIX  — metadata + stream (logged-in preferred)
-     *   2. ANDROID_VR_NO_AUTH — Oculus Quest client, no auth required (PRIMARY fallback)
-     *   3. IOS v21.03.1 — iOS client
-     *   4. TVHTML5_SIMPLY_EMBEDDED_PLAYER — embedded, bypasses age restrictions
-     *   5. TVHTML5 — full TV client, last resort
      *
-     * If all InnerTube clients fail (e.g. all return ciphered URLs), falls back
-     * to the Piped API which decodes signatureCipher server-side.
+     * Since August 2026 YouTube requires a GVS proof-of-origin token from ANDROID_VR and IOS
+     * (the clients this app used to stream with). Without one they hand out a ~1 MB
+     * cold-start allowance and then answer 403, which surfaces in ExoPlayer as
+     * "Source error (2004): Response code: 403" partway through every song. VISIONOS is
+     * exempt from the token requirement and needs no signature deobfuscation, so it is asked
+     * first; the other VISIONOS identities and then IOS follow.
+     *
+     * A candidate stream URL is only accepted after a ranged request for the last bytes of the
+     * track succeeds, so a client whose URL is capped can never be handed to the player.
      */
     suspend fun player(videoId: String, playlistId: String? = null): Result<PlayerResponse> = runCatching {
         val log = Logger.getLogger("YTPlayer")
 
-        // Try a broader set of clients. Prefer Android Music and VR no-auth clients first
-        // (they tend to expose playable streams without requiring login). Keep WEB
-        // as a last-resort fallback.
+        ensureVisitorData(videoId, log)
+
         val fallbackClients = listOf(
-            ANDROID_VR_NO_AUTH,
+            VISIONOS,
+            VISIONOS_1_04,
+            VISIONOS_SAFARI,
             IOS,
+            ANDROID_VR_NO_AUTH,
             ANDROID_MUSIC,
             WEB_REMIX,
             TVHTML5,
@@ -468,6 +474,10 @@ object YouTube {
         )
 
         var lastResponse: PlayerResponse? = null
+        // First response that has direct audio URLs at all. Kept as a last resort: if no
+        // candidate can be probe-verified (e.g. the probe requests themselves time out),
+        // handing the player this response is still better than the error of the last client.
+        var firstPlayableResponse: PlayerResponse? = null
 
         for (client in fallbackClients) {
             log.info("[$videoId] Trying client=${client.clientName} v${client.clientVersion}")
@@ -480,14 +490,26 @@ object YouTube {
                 log.info("[$videoId] ${client.clientName} → status=$status reason=$reason formats=$formatCount adaptive=$adaptiveCount")
 
                 if (status == "OK") {
-                    // Verify there are actual stream URLs available
-                    val hasStreams = response.streamingData?.adaptiveFormats?.any { it.url != null } == true
-                            || response.streamingData?.formats?.any { it.url != null } == true
-                    if (hasStreams) {
-                        log.info("[$videoId] ${client.clientName} has valid streams (formats=$formatCount adaptive=$adaptiveCount) — using this response")
+                    // Only direct, unciphered audio URLs can be handed to ExoPlayer.
+                    val audioFormats = (response.streamingData?.adaptiveFormats.orEmpty() + response.streamingData?.formats.orEmpty())
+                        .filter { it.isAudio && !it.url.isNullOrBlank() }
+                    if (audioFormats.isEmpty()) {
+                        log.warning("[$videoId] ${client.clientName} status=OK but NO stream URLs (may need signature decoding) — trying next client")
+                        lastResponse = response
+                        continue
+                    }
+                    if (firstPlayableResponse == null) firstPlayableResponse = response
+
+                    // Probe the best audio format near the end of the file to reject capped URLs.
+                    val candidate = audioFormats.maxByOrNull { it.bitrate }
+                    val playable = candidate?.url?.let { url ->
+                        innerTube.isStreamUrlPlayable(url, client.userAgent, candidate.contentLength)
+                    } == true
+                    if (playable) {
+                        log.info("[$videoId] ${client.clientName} has playable streams (formats=$formatCount adaptive=$adaptiveCount) — using this response")
                         return@runCatching response
                     } else {
-                        log.warning("[$videoId] ${client.clientName} status=OK but NO stream URLs (may need signature decoding) — trying next client")
+                        log.warning("[$videoId] ${client.clientName} audio URL refused near the end of the track (PO token required?) — trying next client")
                         lastResponse = response
                     }
                 } else {
@@ -517,7 +539,7 @@ object YouTube {
 
                 if (audioCount > 0) {
                     val playerResponse = pipedResponse.toPlayerResponse(videoId)
-                    log.info("[$videoId] Piped fallback SUCCESS via $instance — ${audioCount} audio streams available")
+                    log.info("[$videoId] Piped fallback SUCCESS via $instance — $audioCount audio streams available")
                     return@runCatching playerResponse
                 } else {
                     log.warning("[$videoId] Piped ($instance) returned 0 audio streams — trying next instance")
@@ -527,9 +549,31 @@ object YouTube {
             }
         }
 
-        // Everything failed — return last InnerTube response for error reporting
+        // Everything failed — return the best InnerTube response for error reporting
         log.severe("[$videoId] All clients AND Piped instances exhausted. Returning last known response.")
-        lastResponse ?: throw Exception("All YouTube clients and Piped instances failed for videoId=$videoId")
+        firstPlayableResponse
+            ?: lastResponse
+            ?: throw Exception("All YouTube clients and Piped instances failed for videoId=$videoId")
+    }
+
+    /**
+     * VISIONOS (like every current client) needs a visitorData to clear YouTube's bot check.
+     * Mint one when the app has none, from sw.js_data first and from an ANDROID_VR /player
+     * answer otherwise (YouTube issues a fresh visitorData in responseContext either way).
+     */
+    private suspend fun ensureVisitorData(videoId: String, log: Logger) {
+        if (!visitorData.isNullOrBlank()) return
+        val minted = runCatching { visitorData().getOrNull() }.getOrNull()
+            ?: runCatching {
+                innerTube.player(ANDROID_VR_NO_AUTH, videoId, null).body<PlayerResponse>()
+                    .responseContext.visitorData
+            }.getOrNull()
+        if (!minted.isNullOrBlank()) {
+            visitorData = minted
+            log.info("Minted visitorData for stream clients")
+        } else {
+            log.warning("Could not mint a visitorData; VISIONOS may be bot-checked")
+        }
     }
 
     suspend fun next(endpoint: WatchEndpoint, continuation: String? = null): Result<NextResult> = runCatching {

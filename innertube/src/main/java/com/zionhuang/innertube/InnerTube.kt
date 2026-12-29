@@ -13,6 +13,7 @@ import io.ktor.client.plugins.*
 import io.ktor.client.plugins.compression.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.util.encodeBase64
@@ -326,4 +327,38 @@ class InnerTube {
             header("Accept", "application/json")
             // Piped API requires no auth — intentionally skip all YouTube headers
         }
+
+    /**
+     * Checks that a googlevideo stream URL will serve the whole track, not just its first
+     * megabyte.
+     *
+     * Since August 2026 YouTube grants a client that owes a GVS proof-of-origin token (ANDROID_VR,
+     * IOS) roughly a megabyte of cold-start allowance and then answers 403 for everything past
+     * it. A HEAD on the URL passes, and so does a read of its first bytes, so probe the end of
+     * the file instead: the player streams the track start to end, so a URL that refuses its
+     * last bytes is one that would cut the song off partway through. If the length is unknown,
+     * probe 16 bytes a megabyte in. A 416 means the file is shorter than the range and was
+     * therefore served whole.
+     *
+     * Only the status line matters; the body is cancelled unread because it is audio, not text
+     * (decoding it as text throws MalformedInputException and would reject every URL).
+     */
+    suspend fun isStreamUrlPlayable(url: String, userAgent: String, contentLength: Long? = null): Boolean = try {
+        val range = if (contentLength != null && contentLength > 32) {
+            "bytes=${contentLength - 16}-${contentLength - 1}"
+        } else {
+            "bytes=1048576-1048591"
+        }
+        val response = httpClient.get(url) {
+            expectSuccess = false
+            header("Accept", "*/*")
+            header("Range", range)
+            userAgent(userAgent)
+        }
+        val code = response.status.value
+        response.bodyAsChannel().cancel(null)
+        code in 200..299 || code == 416
+    } catch (e: Exception) {
+        false
+    }
 }

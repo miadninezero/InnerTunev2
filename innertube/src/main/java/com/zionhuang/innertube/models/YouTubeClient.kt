@@ -10,6 +10,9 @@ data class YouTubeClient(
     val api_key: String? = null,
     val userAgent: String,
     val osVersion: String? = null,
+    val osName: String? = null,
+    val deviceMake: String? = null,
+    val deviceModel: String? = null,
     val referer: String? = null,
     /**
      * Whether this client supports sending login cookies (Authorization: SAPISIDHASH).
@@ -25,7 +28,10 @@ data class YouTubeClient(
             osVersion = osVersion,
             gl = locale.gl,
             hl = locale.hl,
-            visitorData = visitorData
+            visitorData = visitorData,
+            osName = osName,
+            deviceMake = deviceMake,
+            deviceModel = deviceModel
         )
     )
 
@@ -35,6 +41,39 @@ data class YouTubeClient(
 
         private const val USER_AGENT_WEB = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
         private const val USER_AGENT_ANDROID_MUSIC = "com.google.android.apps.youtube.music/7.25.52 (Linux; U; Android 11) gzip"
+        /**
+         * Apple Vision Pro. Exempt from the GVS proof-of-origin requirement YouTube began
+         * enforcing on ANDROID_VR and IOS in August 2026, so its URLs serve the whole track
+         * instead of stopping after the ~1 MB cold-start allowance. Needs a visitorData to
+         * clear the bot check; needs no signature deobfuscation.
+         */
+        const val USER_AGENT_VISIONOS = "com.google.ios.youtube/1.02 (RealityDevice17,1; U; visionOS 2_3)"
+        const val USER_AGENT_SAFARI_26 = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
+
+        val VISIONOS = YouTubeClient(
+            clientName = "VISIONOS",
+            clientVersion = "1.02",
+            clientId = "101",
+            userAgent = USER_AGENT_VISIONOS,
+            osVersion = "2.3.21O5565d",
+            osName = "visionOS",
+            deviceMake = "Apple",
+            deviceModel = "RealityDevice17,1",
+            loginSupported = false
+        )
+
+        /** The same client under the identities other projects send, tried after VISIONOS. */
+        val VISIONOS_1_04 = VISIONOS.copy(
+            clientVersion = "1.04",
+            userAgent = "com.google.visionos.youtube/1.04(RealityDevice17,1; U; CPU visionOS 26_6_0 like Mac OS X; US)",
+            osVersion = "26.6.0.23O770"
+        )
+
+        val VISIONOS_SAFARI = VISIONOS.copy(
+            userAgent = USER_AGENT_SAFARI_26,
+            osVersion = "26.5.23O471"
+        )
+
         private const val USER_AGENT_TV = "Mozilla/5.0(SMART-TV; Linux; Tizen 4.0.0.2) AppleWebkit/605.1.15 (KHTML, like Gecko) SamsungBrowser/9.2 TV Safari/605.1.15"
 
         // loginSupported = true → sends Authorization: SAPISIDHASH when logged in

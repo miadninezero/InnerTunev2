@@ -85,6 +85,14 @@ class App : Application(), ImageLoaderFactory {
                 }
         }
         GlobalScope.launch {
+            // Stream clients (VISIONOS) need a visitorData to clear YouTube's bot check.
+            if (dataStore[VisitorDataKey].isNullOrBlank()) {
+                YouTube.visitorData().getOrNull()?.takeIf { it.isNotBlank() }?.let { visitorData ->
+                    dataStore.edit { it[VisitorDataKey] = visitorData }
+                }
+            }
+        }
+        GlobalScope.launch {
             dataStore.data
                 .map { it[InnerTubeCookieKey] }
                 .distinctUntilChanged()
