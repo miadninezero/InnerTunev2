@@ -21,4 +21,5 @@ dependencies {
     implementation(libs.ktor.client.encoding)
     implementation(libs.brotli)
     testImplementation(libs.junit)
+    testImplementation(libs.ktor.client.mock)
 }

@@ -22,11 +22,25 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
-        create("debugConfig") {
-            storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        // CI (see .github/workflows/build.yml) supplies the debug signing key through these
+        // variables; a checkout with a local debug.keystore keeps using it, and a clean clone
+        // without either falls back to AGP's default debug signing (see buildTypes.debug).
+        val envKeystore = System.getenv("MUSIC_DEBUG_KEYSTORE_FILE")
+        val envStorePassword = System.getenv("MUSIC_DEBUG_SIGNING_STORE_PASSWORD")
+        if (!envKeystore.isNullOrBlank() && !envStorePassword.isNullOrBlank()) {
+            create("debugConfig") {
+                storeFile = file(envKeystore)
+                storePassword = envStorePassword
+                keyAlias = System.getenv("MUSIC_DEBUG_SIGNING_KEY_ALIAS") ?: "debug"
+                keyPassword = System.getenv("MUSIC_DEBUG_SIGNING_KEY_PASSWORD") ?: "android"
+            }
+        } else if (file("${rootDir}/debug.keystore").exists()) {
+            create("debugConfig") {
+                storeFile = file("${rootDir}/debug.keystore")
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
         }
     }
     buildTypes {
@@ -37,7 +51,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
-            signingConfig = signingConfigs.getByName("debugConfig")
+            signingConfig = signingConfigs.findByName("debugConfig") ?: signingConfigs.getByName("debug")
             applicationIdSuffix = ".debug"
         }
     }

@@ -76,6 +76,14 @@ class App : Application(), ImageLoaderFactory {
             YouTube.useLoginForBrowse = true
         }
 
+        YouTube.onVisitorDataChanged = { visitorData ->
+            // Persist a visitorData YouTube issued mid-session (e.g. the retry after a bot
+            // check) so the next launch starts with it instead of a stale one.
+            GlobalScope.launch {
+                dataStore.edit { it[VisitorDataKey] = visitorData }
+            }
+        }
+
         GlobalScope.launch {
             dataStore.data
                 .map { it[VisitorDataKey] }

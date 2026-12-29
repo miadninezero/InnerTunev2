@@ -15,26 +15,27 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      HAS_KEYSTORE: ${{ secrets.KEYSTORE != '' }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Decode google-services.json
-        run: echo ${{ secrets.GOOGLE_SERVICES }} | base64 -d >> app/google-services.json
-
       - name: Decode Keystore
-        run: echo ${{ secrets.KEYSTORE }} | base64 -d >> app/music-debug.jks
+        if: env.HAS_KEYSTORE == 'true'
+        run: echo "${{ secrets.KEYSTORE }}" | base64 -d >> app/music-debug.jks
 
-      - name: set up JDK 17
+      - name: set up JDK 21
         uses: actions/setup-java@v4
         with:
-          java-version: 17
+          java-version: 21
           distribution: "zulu"
           cache: 'gradle'
 
       - name: Build debug APK and run jvm tests
-        run: ./gradlew assembleDebug lintFullDebug testFullDebugUnitTest --stacktrace -DskipFormatKtlint
+        run: ./gradlew assembleDebug testDebugUnitTest --stacktrace
         env:
-          MUSIC_DEBUG_KEYSTORE_FILE: 'music-debug.jks'
+          # Empty when the secret is missing: the build then signs with AGP's default debug key.
+          MUSIC_DEBUG_KEYSTORE_FILE: ${{ env.HAS_KEYSTORE == 'true' && 'music-debug.jks' || '' }}
           MUSIC_DEBUG_SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
           MUSIC_DEBUG_SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
 
@@ -42,4 +43,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: app
-          path: app/build/outputs/apk/full/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk

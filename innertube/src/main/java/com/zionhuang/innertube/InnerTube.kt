@@ -8,6 +8,7 @@ import com.zionhuang.innertube.models.body.*
 import com.zionhuang.innertube.utils.parseCookieString
 import com.zionhuang.innertube.utils.sha1
 import io.ktor.client.*
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.*
 import io.ktor.client.plugins.*
 import io.ktor.client.plugins.compression.*
@@ -28,7 +29,7 @@ import java.util.*
  * Provide access to InnerTube endpoints.
  * For making HTTP requests, not parsing response.
  */
-class InnerTube {
+class InnerTube(private val engine: HttpClientEngine? = null) {
     private var httpClient = createClient()
 
     var locale = YouTubeLocale(
@@ -54,7 +55,7 @@ class InnerTube {
     var useLoginForBrowse: Boolean = false
 
     @OptIn(ExperimentalSerializationApi::class)
-    private fun createClient() = HttpClient(OkHttp) {
+    private fun HttpClientConfig<*>.configure() {
         expectSuccess = true
 
         install(ContentNegotiation) {
@@ -78,23 +79,31 @@ class InnerTube {
             socketTimeoutMillis = 30_000    // 30s socket read timeout
         }
 
-        engine {
-            config {
-                connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-                readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                writeTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                retryOnConnectionFailure(true)
-            }
-            if (proxy != null) {
-                proxy = this@InnerTube.proxy
-            }
-        }
-
         defaultRequest {
             url("https://music.youtube.com/youtubei/v1/")
             header("Accept", "application/json")
             header("Accept-Language", "en-US,en;q=0.9")
             header("Cache-Control", "no-cache")
+        }
+    }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    private fun createClient(): HttpClient {
+        engine?.let { return HttpClient(it) { configure() } }
+        return HttpClient(OkHttp) {
+            configure()
+
+            engine {
+                config {
+                    connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                    readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                    writeTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                    retryOnConnectionFailure(true)
+                }
+                if (proxy != null) {
+                    proxy = this@InnerTube.proxy
+                }
+            }
         }
     }
 
@@ -162,10 +171,16 @@ class InnerTube {
         }
     }
 
+    /**
+     * @param visitorData sent in the context and X-Goog-Visitor-Id header; defaults to the
+     * client-wide value. Pass `null` to ask without one, which makes YouTube issue a fresh
+     * visitorData in the answer's responseContext.
+     */
     suspend fun player(
         client: YouTubeClient,
         videoId: String,
         playlistId: String?,
+        visitorData: String? = this.visitorData,
     ) = withRetry {
         val endpoint = if (client == YouTubeClient.WEB_REMIX || client == YouTubeClient.ANDROID_MUSIC) {
             "https://music.youtube.com/youtubei/v1/player"
