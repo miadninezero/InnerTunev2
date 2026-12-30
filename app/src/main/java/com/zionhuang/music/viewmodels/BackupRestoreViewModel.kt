@@ -22,6 +22,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.zip.ZipEntry
@@ -75,10 +76,16 @@ class BackupRestoreViewModel @Inject constructor(
                                 runBlocking(Dispatchers.IO) {
                                     database.checkpoint()
                                 }
+                                val databaseFile = File(
+                                    database.openHelper.writableDatabase.path
+                                        ?: context.getDatabasePath(InternalDatabase.DB_NAME).path
+                                )
                                 database.close()
-                                FileOutputStream(database.openHelper.writableDatabase.path).use { outputStream ->
+                                deleteDatabaseSidecars(databaseFile)
+                                FileOutputStream(databaseFile).use { outputStream ->
                                     inputStream.copyTo(outputStream)
                                 }
+                                deleteDatabaseSidecars(databaseFile)
                             }
                         }
                         entry = tryOrNull { inputStream.nextEntry } // prevent ZipException
@@ -110,6 +117,15 @@ class BackupRestoreViewModel @Inject constructor(
                 Toast.makeText(context, context.getString(R.string.scan_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    /**
+     * A leftover `-wal`/`-shm` pair from the previous library would be replayed into the
+     * restored `song.db` (or discarded), which can hide part of the restored library.
+     */
+    private fun deleteDatabaseSidecars(databaseFile: File) {
+        runCatching { File("${databaseFile.path}-wal").delete() }
+        runCatching { File("${databaseFile.path}-shm").delete() }
     }
 
     companion object {

@@ -40,6 +40,16 @@ class LocalSyncUtil @Inject constructor(
     private val RELATIVE_PATH = "Download/InnerTune/"
 
     suspend fun exportDownloadToMediaStore(songId: String) = withContext(Dispatchers.IO) {
+        val restoredSource = RestoredLibrarySources.get(context, songId)
+        if (restoredSource != null) {
+            if (RestoredLibrarySources.isReadable(context, restoredSource)) {
+                // The restored file already lives in the user's folder; don't delete or rewrite
+                // it (and don't relabel it with the format YouTube would pick today).
+                return@withContext
+            }
+            RestoredLibrarySources.remove(context, songId)
+        }
+
         val song = database.song(songId).firstOrNull() ?: return@withContext
         val format = database.format(songId).firstOrNull()
         val (extension, mimeType) = audioFileType(format)
@@ -195,6 +205,7 @@ class LocalSyncUtil @Inject constructor(
     }
 
     suspend fun deleteDownloadFromMediaStore(songId: String) = withContext(Dispatchers.IO) {
+        RestoredLibrarySources.remove(context, songId)
         val resolver = context.contentResolver
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             // Android stores RELATIVE_PATH as "Download/InnerTune/" — must be exact match

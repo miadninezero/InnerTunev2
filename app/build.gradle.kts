@@ -19,8 +19,8 @@ android {
         applicationId = "com.aistudio.innertune.vntqpk"
         minSdk = 24
         targetSdk = 35
-        versionCode = 27
-        versionName = "0.5.11"
+        versionCode = 28
+        versionName = "0.5.12"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {

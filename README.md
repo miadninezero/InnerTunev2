@@ -1,20 +1,14 @@
 # InnerTune-V2
 
-<img src="https://raw.githubusercontent.com/z-huang/InnerTune/dev/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp" height="72">
+<img src="https://raw.githubusercontent.com/miadninezero/InnerTunev2/dev/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp" height="72">
 
 A Material 3 YouTube Music client for Android
 
-[![Latest release](https://img.shields.io/github/v/release/z-huang/InnerTune?include_prereleases)](https://github.com/z-huang/music/releases)
-[![License](https://img.shields.io/github/license/z-huang/InnerTune)](https://www.gnu.org/licenses/gpl-3.0)
-[![Downloads](https://img.shields.io/github/downloads/z-huang/InnerTune/total)](https://github.com/z-huang/InnerTune/releases)
-[![Translation](https://hosted.weblate.org/widget/innertune/svg-badge.svg)](https://hosted.weblate.org/engage/innertune/)
+[![Latest release](https://img.shields.io/github/v/release/miadninezero/InnerTunev2?include_prereleases)](https://github.com/miadninezero/InnerTunev2/releases/latest)
+[![License](https://img.shields.io/github/license/miadninezero/InnerTunev2)](https://www.gnu.org/licenses/gpl-3.0)
+[![Downloads](https://img.shields.io/github/downloads/miadninezero/InnerTunev2/total)](https://github.com/miadninezero/InnerTunev2/releases)
 
-[<img src="https://github.com/machiav3lli/oandbackupx/blob/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" alt="Get it on GitHub" height="80">](https://github.com/z-huang/InnerTune/releases/latest)
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="80">](https://f-droid.org/packages/com.zionhuang.music)
-[<img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png" height="80">](https://apt.izzysoft.de/fdroid/index/apk/com.zionhuang.music)
-
-
-[Compare versions](https://github.com/z-huang/InnerTune/wiki/App-Versions)
+[<img src="https://github.com/machiav3lli/oandbackupx/blob/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" alt="Get it on GitHub" height="80">](https://github.com/miadninezero/InnerTunev2/releases/latest)
 
 ## Features
 
@@ -37,8 +31,10 @@ A Material 3 YouTube Music client for Android
 This fork includes several critical bug fixes and powerful new features aimed at stability and local music backup:
 - **YouTube Playback Fix:** Resolved the "unsupported device", "no stream" and mid-song `403` errors with a VISIONOS-first InnerTube client chain (`VISIONOS → IOS → ANDROID_VR`), stream-URL validation before playback, and automatic recovery when YouTube asks for a bot check.
 - **Search "All" Tab Fix:** Fixed the infinite loading spinner when searching for songs in the "All" tab by bypassing YouTube's structurally unreliable JSON response and routing searches to the stable "Songs" API.
-- **Direct Local Sync & Export:** Whenever you download a song, the audio file (in its real format: `.webm` for Opus, `.m4a` for AAC) and its `.lrc` lyrics are automatically exported to your phone's public `Downloads/InnerTune/` folder.
-- **One-Tap Library Restoration:** If you ever uninstall and reinstall the app, you can simply go to **Settings > Backup & Restore > Restore Library from Downloads**. The app will scan the `Downloads/InnerTune` folder and instantly rebuild your entire music library and offline lyrics without re-downloading anything!
+- **Direct Local Sync & Export:** Whenever you download a song, the audio file (in its real format: `.webm` for Opus, `.m4a` for AAC) and its `.lrc` lyrics are automatically exported to your phone's public `Download/InnerTune/` folder.
+- **One-Tap Library Restoration:** If you ever uninstall and reinstall the app, go to **Settings > Backup & restore > Restore library from folder** and pick `Download/InnerTune` (or `Download`). Restore now reads files saved by older versions too (`.m4a`, `.webm`, `.opus`, `.oga`, `.mka`, nested folders and different `[id]` filename styles), rebuilds the library, lyrics and downloaded filter, and plays the existing files offline without re-downloading.
+- **Notification 5-second skip:** The media notification now has rewind-5 and forward-5 buttons.
+- **Fork branding:** About shows **miad**, links point at this repository, and the "new version available" check reads `miadninezero/InnerTunev2` releases.
 
 ## Screenshots
 

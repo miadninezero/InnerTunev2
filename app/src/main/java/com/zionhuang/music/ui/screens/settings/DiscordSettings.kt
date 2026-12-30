@@ -333,7 +333,7 @@ fun RichPresence(
 
             OutlinedButton(
                 onClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/z-huang/InnerTune"))
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/miadninezero/InnerTunev2"))
                     context.startActivity(intent)
                 },
                 modifier = Modifier.fillMaxWidth()

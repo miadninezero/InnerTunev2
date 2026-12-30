@@ -211,6 +211,8 @@
 
     <!-- Player action -->
     <string name="action_like">Like</string>
+    <string name="action_seek_back_5">Rewind 5 seconds</string>
+    <string name="action_seek_forward_5">Forward 5 seconds</string>
     <string name="action_like_all">Like all</string>
     <string name="action_remove_like">Remove like</string>
     <string name="action_remove_like_all">Remove all likes</string>
@@ -331,10 +333,10 @@
     <string name="action_backup">Backup</string>
     <string name="action_restore">Restore</string>
     <string name="restore_library_from_folder">Restore library from folder</string>
-    <string name="restore_library_from_folder_desc">Re-add downloaded songs from a Download/InnerTune folder, e.g. after a reinstall</string>
+    <string name="restore_library_from_folder_desc">Re-add downloaded songs from a Download/InnerTune folder, including files saved by older versions</string>
     <string name="scanning_folder">Scanning folder…</string>
-    <string name="restored_songs_from_folder">Restored %1$d new song(s) from folder</string>
-    <string name="no_songs_found_in_folder">No new songs found. Select your Download/InnerTune folder.</string>
+    <string name="restored_songs_from_folder">Restored %1$d song(s) from folder</string>
+    <string name="no_songs_found_in_folder">No playable songs found. Select your Download/InnerTune folder.</string>
     <string name="scan_failed">Scan failed: %1$s</string>
     <string name="imported_playlist">Imported playlist</string>
     <string name="backup_create_success">Backup created successfully</string>

@@ -76,7 +76,9 @@ fun BackupAndRestore(
             title = { Text(stringResource(R.string.action_restore)) },
             icon = { Icon(painterResource(R.drawable.restore), null) },
             onClick = {
-                restoreLauncher.launch(arrayOf("application/octet-stream"))
+                // Show every file: backups saved by older versions or other providers can be
+                // reported as application/zip or application/octet-stream.
+                restoreLauncher.launch(arrayOf("*/*"))
             }
         )
         PreferenceEntry(

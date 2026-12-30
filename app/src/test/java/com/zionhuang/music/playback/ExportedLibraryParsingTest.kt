@@ -35,6 +35,31 @@ class ExportedLibraryParsingTest {
     }
 
     @Test
+    fun olderAndAlternativeDownloadNamesRestore() {
+        // Older builds saved no-artist songs as "[id] Title.ext".
+        val noArtist = LibraryScanner.parseExportedFileName("[dQw4w9WgXcQ] Never Gonna Give You Up.m4a")
+        assertEquals("dQw4w9WgXcQ", noArtist?.youtubeId)
+        assertEquals("Never Gonna Give You Up", noArtist?.title)
+        assertEquals(emptyList<String>(), noArtist?.artistNames)
+
+        // yt-dlp/InterTune style: the id sits before the extension in brackets or parentheses.
+        val trailing = LibraryScanner.parseExportedFileName("Rick Astley - Never Gonna Give You Up [dQw4w9WgXcQ].webm")
+        assertEquals("Rick Astley", trailing?.artistNames?.single())
+        assertEquals("Never Gonna Give You Up", trailing?.title)
+
+        val parenthesized = LibraryScanner.parseExportedFileName("Never Gonna Give You Up (dQw4w9WgXcQ).opus")
+        assertEquals("dQw4w9WgXcQ", parenthesized?.youtubeId)
+        assertEquals("Never Gonna Give You Up", parenthesized?.title)
+
+        val mka = LibraryScanner.parseExportedFileName("Never Gonna Give You Up [dQw4w9WgXcQ].mka")
+        assertEquals("Never Gonna Give You Up", mka?.title)
+
+        val bare = LibraryScanner.parseExportedFileName("dQw4w9WgXcQ.webm")
+        assertEquals("dQw4w9WgXcQ", bare?.youtubeId)
+        assertEquals("", bare?.title)
+    }
+
+    @Test
     fun lyricsFilesShareTheSongId() {
         assertEquals("dQw4w9WgXcQ", LibraryScanner.parseExportedLyricsId("[dQw4w9WgXcQ] Rick Astley - Never Gonna Give You Up.lrc"))
         assertNull(LibraryScanner.parseExportedLyricsId("not a song.lrc"))

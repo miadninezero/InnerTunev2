@@ -26,6 +26,7 @@ import com.zionhuang.music.R
 import com.zionhuang.music.ui.component.IconButton
 import com.zionhuang.music.ui.component.PreferenceEntry
 import com.zionhuang.music.ui.utils.backToMain
+import com.zionhuang.music.utils.Updater
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,14 +84,14 @@ fun SettingsScreen(
             icon = { Icon(painterResource(R.drawable.info), null) },
             onClick = { navController.navigate("settings/about") }
         )
-        if (latestVersionName != BuildConfig.VERSION_NAME) {
+        if (Updater.isNewerVersion(latestVersionName, BuildConfig.VERSION_NAME)) {
             PreferenceEntry(
                 title = {
                     Text(
                         text = stringResource(R.string.new_version_available),
                     )
                 },
-                description = latestVersionName,
+                description = "v$latestVersionName",
                 icon = {
                     BadgedBox(
                         badge = { Badge() }
@@ -99,7 +100,7 @@ fun SettingsScreen(
                     }
                 },
                 onClick = {
-                    uriHandler.openUri("https://github.com/z-huang/InnerTune/releases/latest")
+                    uriHandler.openUri(Updater.RELEASES_URL)
                 }
             )
         }

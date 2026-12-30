@@ -1,0 +1,6 @@
+- Restore now recovers downloads from older versions: multiple .m4a/.webm/.opus/.mka filename styles, nested folders, missing artists, and tag fallbacks
+- Restored files are used directly, so they play offline even when MediaStore no longer lists files from a previous install
+- Backup restore picker shows every file type; stale SQLite WAL files are removed so the whole library appears
+- New notification buttons: rewind 5 seconds and forward 5 seconds
+- About credits miad; update checks and links point to miadninezero/InnerTunev2
+- Version 0.5.12

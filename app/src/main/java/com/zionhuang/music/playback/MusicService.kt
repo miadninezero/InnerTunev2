@@ -63,6 +63,8 @@ import com.zionhuang.music.constants.AutoSkipNextOnErrorKey
 import com.zionhuang.music.constants.DiscordTokenKey
 import com.zionhuang.music.constants.EnableDiscordRPCKey
 import com.zionhuang.music.constants.HideExplicitKey
+import com.zionhuang.music.constants.MediaSessionConstants.CommandSeekBack5
+import com.zionhuang.music.constants.MediaSessionConstants.CommandSeekForward5
 import com.zionhuang.music.constants.MediaSessionConstants.CommandToggleLibrary
 import com.zionhuang.music.constants.MediaSessionConstants.CommandToggleLike
 import com.zionhuang.music.constants.MediaSessionConstants.CommandToggleRepeatMode
@@ -372,6 +374,18 @@ class MusicService : MediaLibraryService(),
     private fun updateNotification() {
         mediaSession.setCustomLayout(
             listOf(
+                CommandButton.Builder()
+                    .setDisplayName(getString(R.string.action_seek_back_5))
+                    .setIconResId(R.drawable.rewind_5)
+                    .setSessionCommand(CommandSeekBack5)
+                    .setEnabled(currentSong.value != null)
+                    .build(),
+                CommandButton.Builder()
+                    .setDisplayName(getString(R.string.action_seek_forward_5))
+                    .setIconResId(R.drawable.forward_5)
+                    .setSessionCommand(CommandSeekForward5)
+                    .setEnabled(currentSong.value != null)
+                    .build(),
                 CommandButton.Builder()
                     .setDisplayName(getString(if (currentSong.value?.song?.inLibrary != null) R.string.remove_from_library else R.string.add_to_library))
                     .setIconResId(if (currentSong.value?.song?.inLibrary != null) R.drawable.library_add_check else R.drawable.library_add)
@@ -721,6 +735,15 @@ class MusicService : MediaLibraryService(),
             ) {
                 scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
                 return@Factory dataSpec
+            }
+
+            // Use the user's restored file directly while the DownloadManager fills the cache.
+            RestoredLibrarySources.get(applicationContext, mediaId)?.let { uri ->
+                if (RestoredLibrarySources.isReadable(applicationContext, uri)) {
+                    scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
+                    return@Factory dataSpec.withUri(uri)
+                }
+                RestoredLibrarySources.remove(applicationContext, mediaId)
             }
 
             songUrlCache[mediaId]?.takeIf { it.second > System.currentTimeMillis() }?.let {

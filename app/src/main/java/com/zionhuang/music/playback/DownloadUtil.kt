@@ -72,7 +72,17 @@ class DownloadUtil @Inject constructor(
         if (playerCache.isCached(mediaId, dataSpec.position, length)) {
             return@Factory dataSpec
         }
-        
+
+        // Restored songs keep the SAF document they were scanned from. MediaStore.Downloads
+        // rows are owned by the install that created them, so querying MediaStore after a
+        // reinstall finds nothing even though the file is still there.
+        RestoredLibrarySources.get(context, mediaId)?.let { uri ->
+            if (RestoredLibrarySources.isReadable(context, uri)) {
+                return@Factory dataSpec.withUri(uri)
+            }
+            RestoredLibrarySources.remove(context, mediaId)
+        }
+
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
             val projection = arrayOf(android.provider.MediaStore.MediaColumns._ID)

@@ -638,7 +638,7 @@ class MainActivity : ComponentActivity() {
                                         ) {
                                             BadgedBox(
                                                 badge = {
-                                                    if (latestVersionName != BuildConfig.VERSION_NAME) {
+                                                    if (Updater.isNewerVersion(latestVersionName, BuildConfig.VERSION_NAME)) {
                                                         Badge()
                                                     }
                                                 }
