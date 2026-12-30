@@ -32,7 +32,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.zionhuang.music.BuildConfig
 import com.zionhuang.music.LocalPlayerAwareWindowInsets
 import com.zionhuang.music.R
 import com.zionhuang.music.ui.component.IconButton
@@ -50,6 +49,7 @@ fun SettingsScreen(
 ) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
+    val currentVersion = remember { Updater.currentVersion(context) }
     val coroutineScope = rememberCoroutineScope()
     var knownLatestVersion by remember(latestVersionName) { mutableStateOf(latestVersionName) }
     var checkingUpdate by remember { mutableStateOf(false) }
@@ -107,7 +107,7 @@ fun SettingsScreen(
             description = if (checkingUpdate) {
                 stringResource(R.string.checking_for_updates)
             } else {
-                "v${BuildConfig.VERSION_NAME}"
+                "v$currentVersion"
             },
             icon = {
                 if (checkingUpdate) {
@@ -126,12 +126,12 @@ fun SettingsScreen(
                     Updater.getLatestVersionName()
                         .onSuccess { version ->
                             knownLatestVersion = version
-                            if (Updater.isNewerVersion(version, BuildConfig.VERSION_NAME)) {
+                            if (Updater.isNewerVersion(version, currentVersion)) {
                                 updateDialogVersion = version
                             } else {
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.up_to_date, BuildConfig.VERSION_NAME),
+                                    context.getString(R.string.up_to_date, currentVersion),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
@@ -147,7 +147,7 @@ fun SettingsScreen(
                 }
             }
         )
-        if (Updater.isNewerVersion(knownLatestVersion, BuildConfig.VERSION_NAME)) {
+        if (Updater.isNewerVersion(knownLatestVersion, currentVersion)) {
             PreferenceEntry(
                 title = {
                     Text(
@@ -194,7 +194,7 @@ fun SettingsScreen(
                     stringResource(
                         R.string.update_available_message,
                         version,
-                        BuildConfig.VERSION_NAME
+                        currentVersion
                     )
                 )
             },

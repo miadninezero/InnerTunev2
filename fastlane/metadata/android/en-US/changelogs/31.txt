@@ -1,0 +1,3 @@
+- Fixed the update check still showing "New version available" after installing the latest release: the app now reads its version from the installed package, so v0.5.14 no longer reports itself as 0.5.13
+- Update check now sends a User-Agent, reports GitHub HTTP errors and parses release names with prefixes
+- Version 0.5.15

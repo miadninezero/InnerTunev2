@@ -179,8 +179,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private var latestVersionName by mutableStateOf(BuildConfig.VERSION_NAME)
-
     override fun onStart() {
         super.onStart()
         startService(Intent(this, MusicService::class.java))
@@ -224,6 +222,8 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            val currentVersionName = remember { Updater.currentVersion(this@MainActivity) }
+            var latestVersionName by remember { mutableStateOf(currentVersionName) }
             LaunchedEffect(Unit) {
                 if (System.currentTimeMillis() - Updater.lastCheckTime > 1.days.inWholeMilliseconds) {
                     Updater.getLatestVersionName().onSuccess {
@@ -638,7 +638,7 @@ class MainActivity : ComponentActivity() {
                                         ) {
                                             BadgedBox(
                                                 badge = {
-                                                    if (Updater.isNewerVersion(latestVersionName, BuildConfig.VERSION_NAME)) {
+                                                    if (Updater.isNewerVersion(latestVersionName, currentVersionName)) {
                                                         Badge()
                                                     }
                                                 }

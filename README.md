@@ -38,6 +38,7 @@ This fork includes several critical bug fixes and powerful new features aimed at
 - **Manual update check + reliable restore (v0.5.13):** Settings has a **Check for updates** action that queries GitHub immediately. Folder restore runs as a foreground service with progress notification instead of being cancelled when you leave the screen, and download exports are serialized/cleaned up to avoid duplicate files.
 - **Storage cleanup (v0.5.13):** **Settings > Storage > Clean up storage** removes leftover duplicate copies of downloaded songs and lyrics from `Download/InnerTune` and frees the space.
 - **No duplicate exports after reinstall (v0.5.14):** if `Download/InnerTune` already holds a song's file (e.g. after restoring a `.backup` or reinstalling), the export detects MediaStore's renamed copy and skips it instead of leaving `Song (1).webm` behind.
+- **Update check fix (v0.5.15):** the app reads its version from the installed package instead of the build-time constant, so it no longer offers an update for a version it already runs; the check also handles GitHub errors and prefixed release names.
 
 ## Screenshots
 
