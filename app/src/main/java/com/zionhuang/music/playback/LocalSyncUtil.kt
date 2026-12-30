@@ -14,6 +14,7 @@ import com.zionhuang.music.db.MusicDatabase
 import com.zionhuang.music.db.entities.FormatEntity
 import com.zionhuang.music.db.entities.LyricsEntity
 import com.zionhuang.music.di.DownloadCache
+import com.zionhuang.music.utils.LogBuffer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
@@ -118,6 +119,24 @@ class LocalSyncUtil @Inject constructor(
         return false
     }
 
+    /** True when MediaStore inserted [uri] under a collision name (`Name (1).ext`). */
+    private fun isMediaStoreRenamed(
+        resolver: android.content.ContentResolver,
+        uri: android.net.Uri,
+        requestedName: String
+    ): Boolean {
+        val actualName = runCatching {
+            resolver.query(
+                uri,
+                arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        }.getOrNull()
+        return isAutoRenamedName(requestedName, actualName)
+    }
+
     /** All exported audio rows for a song, including leftovers with a different extension/suffix. */
     private fun findExportedAudioUris(songId: String): List<android.net.Uri> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return emptyList()
@@ -206,6 +225,23 @@ class LocalSyncUtil @Inject constructor(
             File(dir, fileName).also { it.createNewFile() }.toUri()
         }
         if (audioUri == null) return
+
+        // MediaStore silently renames a new file when one with the same name already exists
+        // ("Title (1).webm"). That happens after a reinstall or a .backup restore, where the
+        // previous install's file is still in Download/InnerTune but its MediaStore row is not
+        // visible to us. Drop the fresh copy instead of leaving a duplicate behind.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            isMediaStoreRenamed(resolver, audioUri, fileName)
+        ) {
+            runCatching { resolver.delete(audioUri, null, null) }
+            LogBuffer.appendToLiveFile(
+                context,
+                "LocalSyncUtil",
+                "I",
+                "Skipped duplicate export for $songId: $fileName already exists"
+            )
+            return
+        }
 
         try {
             resolver.openOutputStream(audioUri)?.use { output ->
@@ -452,6 +488,15 @@ class LocalSyncUtil @Inject constructor(
     internal companion object {
         private val EXPORT_NAME_PATTERN = Regex("^\\[([A-Za-z0-9_-]{11})\\]")
         private val DUPLICATE_SUFFIX_PATTERN = Regex(" \\(\\d+\\)(\\.[A-Za-z0-9]+)?$")
+
+        /** True when `actual` is MediaStore's collision name `requested (N).ext`. */
+        internal fun isAutoRenamedName(requested: String, actual: String?): Boolean {
+            if (actual == null || actual == requested) return false
+            val dot = requested.lastIndexOf('.')
+            val base = if (dot > 0) requested.substring(0, dot) else requested
+            val ext = if (dot > 0) requested.substring(dot) else ""
+            return Regex("^${Regex.escape(base)} \\(\\d+\\)${Regex.escape(ext)}$").matches(actual)
+        }
 
         /**
          * Names that should be deleted to leave one copy per song (and per lyrics file). The

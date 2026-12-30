@@ -1,0 +1,2 @@
+- Fixed duplicate "(1)" files when re-downloading a song after a reinstall or .backup restore: an existing file in Download/InnerTune is kept instead of writing a second copy
+- Version 0.5.14

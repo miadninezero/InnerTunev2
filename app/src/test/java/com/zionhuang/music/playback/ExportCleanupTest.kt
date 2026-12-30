@@ -58,4 +58,20 @@ class ExportCleanupTest {
         )
         assertTrue(plan.isEmpty())
     }
+
+    @Test
+    fun detectsMediaStoreCollisionRename() {
+        val name = "[dQw4w9WgXcQ] Rick Astley - Never Gonna Give You Up.webm"
+        assertTrue(LocalSyncUtil.isAutoRenamedName(name, "[dQw4w9WgXcQ] Rick Astley - Never Gonna Give You Up (1).webm"))
+        assertTrue(LocalSyncUtil.isAutoRenamedName(name, "[dQw4w9WgXcQ] Rick Astley - Never Gonna Give You Up (12).webm"))
+    }
+
+    @Test
+    fun ignoresNonCollisionNames() {
+        val name = "[dQw4w9WgXcQ] Rick Astley - Never Gonna Give You Up.webm"
+        assertTrue(!LocalSyncUtil.isAutoRenamedName(name, name))
+        assertTrue(!LocalSyncUtil.isAutoRenamedName(name, "[dQw4w9WgXcQ] Rick Astley - Never Gonna Give You Up.m4a"))
+        assertTrue(!LocalSyncUtil.isAutoRenamedName(name, "[dQw4w9WgXcQ] Rick Astley - Other Song (1).webm"))
+        assertTrue(!LocalSyncUtil.isAutoRenamedName(name, null))
+    }
 }
