@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.zionhuang.music.MainActivity
 import com.zionhuang.music.R
 import com.zionhuang.music.db.InternalDatabase
@@ -14,13 +13,12 @@ import com.zionhuang.music.extensions.div
 import com.zionhuang.music.extensions.tryOrNull
 import com.zionhuang.music.extensions.zipInputStream
 import com.zionhuang.music.extensions.zipOutputStream
-import com.zionhuang.music.playback.LibraryScanner
+import com.zionhuang.music.playback.RestoreService
 import com.zionhuang.music.playback.MusicService
 import com.zionhuang.music.playback.MusicService.Companion.PERSISTENT_QUEUE_FILE
 import com.zionhuang.music.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.FileInputStream
@@ -32,7 +30,6 @@ import kotlin.system.exitProcess
 @HiltViewModel
 class BackupRestoreViewModel @Inject constructor(
     val database: MusicDatabase,
-    private val libraryScanner: LibraryScanner,
 ) : ViewModel() {
     fun backup(context: Context, uri: Uri) {
         runCatching {
@@ -103,20 +100,9 @@ class BackupRestoreViewModel @Inject constructor(
     }
 
     fun scanFolder(context: Context, folderUri: android.net.Uri) {
-        viewModelScope.launch {
-            try {
-                Toast.makeText(context, context.getString(R.string.scanning_folder), Toast.LENGTH_SHORT).show()
-                val count = libraryScanner.scanFolder(folderUri)
-                if (count > 0) {
-                    Toast.makeText(context, context.getString(R.string.restored_songs_from_folder, count), Toast.LENGTH_LONG).show()
-                } else {
-                    Toast.makeText(context, context.getString(R.string.no_songs_found_in_folder), Toast.LENGTH_LONG).show()
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(context, context.getString(R.string.scan_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
-            }
-        }
+        // Forward to a foreground service: a coroutine in viewModelScope is cancelled as soon
+        // as the user leaves this screen, which surfaced as "Scan failed: Job was cancelled".
+        RestoreService.start(context.applicationContext, folderUri)
     }
 
     /**

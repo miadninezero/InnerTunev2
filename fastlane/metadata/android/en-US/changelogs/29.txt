@@ -1,0 +1,5 @@
+- Restore now runs in a foreground service with progress notification, so leaving the screen no longer cancels it with "Job was cancelled"
+- Added Settings > Check for updates: checks GitHub releases immediately, confirms when you're current, or opens the latest release when newer
+- Fixed duplicate downloaded files by serializing exports, cleaning old copies across path/extension variants, and reusing files that MediaStore will not delete
+- Added Settings > Storage > Clean up storage to remove leftover duplicate copies of downloaded songs/lyrics and free up space
+- Version 0.5.13

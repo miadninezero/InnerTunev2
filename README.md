@@ -35,6 +35,8 @@ This fork includes several critical bug fixes and powerful new features aimed at
 - **One-Tap Library Restoration:** If you ever uninstall and reinstall the app, go to **Settings > Backup & restore > Restore library from folder** and pick `Download/InnerTune` (or `Download`). Restore now reads files saved by older versions too (`.m4a`, `.webm`, `.opus`, `.oga`, `.mka`, nested folders and different `[id]` filename styles), rebuilds the library, lyrics and downloaded filter, and plays the existing files offline without re-downloading.
 - **Notification 5-second skip:** The media notification now has rewind-5 and forward-5 buttons.
 - **Fork branding:** About shows **miad**, links point at this repository, and the "new version available" check reads `miadninezero/InnerTunev2` releases.
+- **Manual update check + reliable restore (v0.5.13):** Settings has a **Check for updates** action that queries GitHub immediately. Folder restore runs as a foreground service with progress notification instead of being cancelled when you leave the screen, and download exports are serialized/cleaned up to avoid duplicate files.
+- **Storage cleanup (v0.5.13):** **Settings > Storage > Clean up storage** removes leftover duplicate copies of downloaded songs and lyrics from `Download/InnerTune` and frees the space.
 
 ## Screenshots
 

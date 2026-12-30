@@ -338,6 +338,11 @@
     <string name="restored_songs_from_folder">Restored %1$d song(s) from folder</string>
     <string name="no_songs_found_in_folder">No playable songs found. Select your Download/InnerTune folder.</string>
     <string name="scan_failed">Scan failed: %1$s</string>
+    <string name="restore_channel_name">Library restore</string>
+    <string name="restore_channel_desc">Shows progress while restoring downloaded songs</string>
+    <string name="restore_notification_title">Restoring library</string>
+    <string name="restore_notification_scanning">Scanning folder…</string>
+    <string name="restore_notification_progress">%1$d of %2$d songs</string>
     <string name="imported_playlist">Imported playlist</string>
     <string name="backup_create_success">Backup created successfully</string>
     <string name="backup_create_failed">Couldn\'t create backup</string>
@@ -354,6 +359,19 @@
     <string name="app_version">App version</string>
 
     <string name="new_version_available">New version available</string>
+    <string name="check_for_updates">Check for updates</string>
+    <string name="checking_for_updates">Checking GitHub…</string>
+    <string name="up_to_date">You are on the latest version (v%1$s)</string>
+    <string name="update_check_failed">Couldn\'t check for updates. Check your connection.</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_available_message">Version v%1$s is available on GitHub. You are on v%2$s.</string>
+    <string name="action_open_update">Open release</string>
+    <string name="clean_up_storage">Clean up storage</string>
+    <string name="clean_up_storage_desc">Remove duplicate copies of downloaded songs and lyrics</string>
+    <string name="cleaning_up_storage">Cleaning up…</string>
+    <string name="clean_up_storage_done">Removed %1$d duplicate file(s), freed %2$s</string>
+    <string name="clean_up_storage_none">No duplicate files found</string>
+    <string name="clean_up_storage_failed">Couldn\'t clean up storage</string>
     <string name="translation_models">Translation Models</string>
     <string name="clear_translation_models">Clear translation models</string>
 </resources>

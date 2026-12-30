@@ -39,7 +39,10 @@ class LibraryScanner @Inject constructor(
     private val database: MusicDatabase,
     private val downloadUtil: DownloadUtil
 ) {
-    suspend fun scanFolder(folderUri: Uri): Int = withContext(Dispatchers.IO) {
+    suspend fun scanFolder(
+        folderUri: Uri,
+        onProgress: (processed: Int, total: Int) -> Unit = { _, _ -> }
+    ): Int = withContext(Dispatchers.IO) {
         try {
             val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             context.contentResolver.takePersistableUriPermission(folderUri, flags)
@@ -52,6 +55,7 @@ class LibraryScanner @Inject constructor(
                 )
             }
         }
+        RestoredLibrarySources.putFolder(context, folderUri)
 
         val rootDir = DocumentFile.fromTreeUri(context, folderUri)
             ?: return@withContext 0
@@ -90,6 +94,7 @@ class LibraryScanner @Inject constructor(
 
         var restoredCount = 0
         var failedCount = 0
+        onProgress(0, audioFiles.size)
 
         for ((parsed, docFile) in audioFiles) {
             try {
@@ -180,6 +185,7 @@ class LibraryScanner @Inject constructor(
                     e
                 )
             }
+            onProgress(restoredCount + failedCount, audioFiles.size)
         }
 
         LogBuffer.appendToLiveFile(

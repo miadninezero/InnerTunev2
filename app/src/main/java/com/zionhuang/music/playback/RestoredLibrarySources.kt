@@ -13,12 +13,23 @@ import android.net.Uri
  */
 object RestoredLibrarySources {
     private const val PREFS_NAME = "restored_library_sources"
+    private const val FOLDER_KEY = "\u0000restore_folder"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun put(context: Context, songId: String, uri: Uri) {
         prefs(context).edit().putString(songId, uri.toString()).apply()
+    }
+
+    /** The folder tree the user picked for restore, so old files can also be cleaned up. */
+    fun putFolder(context: Context, uri: Uri) {
+        prefs(context).edit().putString(FOLDER_KEY, uri.toString()).apply()
+    }
+
+    fun getFolder(context: Context): Uri? {
+        val value = prefs(context).getString(FOLDER_KEY, null) ?: return null
+        return runCatching { Uri.parse(value) }.getOrNull()
     }
 
     fun get(context: Context, songId: String): Uri? {

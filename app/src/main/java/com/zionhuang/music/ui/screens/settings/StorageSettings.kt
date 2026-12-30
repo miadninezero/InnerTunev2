@@ -17,10 +17,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -29,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.annotation.ExperimentalCoilApi
 import coil.imageLoader
@@ -47,6 +50,7 @@ import com.zionhuang.music.ui.utils.backToMain
 import com.zionhuang.music.ui.utils.formatFileSize
 import com.zionhuang.music.utils.TranslationHelper
 import com.zionhuang.music.utils.rememberPreference
+import com.zionhuang.music.viewmodels.StorageViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -57,6 +61,7 @@ import kotlinx.coroutines.launch
 fun StorageSettings(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
+    viewModel: StorageViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val imageDiskCache = context.imageLoader.diskCache ?: return
@@ -76,6 +81,7 @@ fun StorageSettings(
     var downloadCacheSize by remember {
         mutableLongStateOf(tryOrNull { downloadCache.cacheSpace } ?: 0)
     }
+    var cleaningUp by remember { mutableStateOf(false) }
     val imageCacheProgress by animateFloatAsState(
         targetValue = (imageCacheSize.toFloat() / imageDiskCache.maxSize).coerceIn(0f, 1f),
         label = ""
@@ -128,6 +134,37 @@ fun StorageSettings(
                     downloadCache.keys.forEach { key ->
                         downloadCache.removeResource(key)
                     }
+                }
+            },
+        )
+
+        PreferenceEntry(
+            title = {
+                Text(
+                    stringResource(
+                        if (cleaningUp) R.string.cleaning_up_storage else R.string.clean_up_storage
+                    )
+                )
+            },
+            description = stringResource(R.string.clean_up_storage_desc),
+            icon = { Icon(painterResource(R.drawable.delete), null) },
+            isEnabled = !cleaningUp,
+            onClick = {
+                if (cleaningUp) return@PreferenceEntry
+                cleaningUp = true
+                coroutineScope.launch {
+                    val result = runCatching { viewModel.cleanUpDuplicateExports() }.getOrNull()
+                    cleaningUp = false
+                    val message = when {
+                        result == null -> context.getString(R.string.clean_up_storage_failed)
+                        result.removedFiles > 0 -> context.getString(
+                            R.string.clean_up_storage_done,
+                            result.removedFiles,
+                            formatFileSize(result.freedBytes)
+                        )
+                        else -> context.getString(R.string.clean_up_storage_none)
+                    }
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 }
             },
         )
