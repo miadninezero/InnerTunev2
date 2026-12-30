@@ -1,5 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     kotlin("android")
@@ -17,11 +19,31 @@ android {
         applicationId = "com.aistudio.innertune.vntqpk"
         minSdk = 24
         targetSdk = 35
-        versionCode = 26
-        versionName = "0.5.10"
+        versionCode = 27
+        versionName = "0.5.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
+        // Release signing: `keystore.properties` in the repo root (storeFile, storePassword,
+        // keyAlias, keyPassword) or RELEASE_KEYSTORE_FILE / RELEASE_KEYSTORE_PASSWORD /
+        // RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD environment variables. Without either the
+        // release APK is built unsigned (and cannot be installed until signed).
+        val keystoreProperties = Properties().apply {
+            val file = rootProject.file("keystore.properties")
+            if (file.exists()) file.inputStream().use { load(it) }
+        }
+        fun signingProperty(key: String, env: String): String? =
+            keystoreProperties.getProperty(key) ?: System.getenv(env)
+        val releaseStoreFile = signingProperty("storeFile", "RELEASE_KEYSTORE_FILE")
+        if (!releaseStoreFile.isNullOrBlank()) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFile)
+                storePassword = signingProperty("storePassword", "RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = signingProperty("keyAlias", "RELEASE_KEY_ALIAS")
+                keyPassword = signingProperty("keyPassword", "RELEASE_KEY_PASSWORD")
+            }
+        }
+
         // CI (see .github/workflows/build.yml) supplies the debug signing key through these
         // variables; a checkout with a local debug.keystore keeps using it, and a clean clone
         // without either falls back to AGP's default debug signing (see buildTypes.debug).
@@ -45,6 +67,7 @@ android {
     }
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             isCrunchPngs = false

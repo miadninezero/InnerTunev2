@@ -1,0 +1,6 @@
+- Fix playback stopping mid-song (403) and "no stream" errors with a VISIONOS-first InnerTube chain and stream validation
+- Recover automatically when YouTube asks to confirm you're not a bot
+- Downloads now export in their real format (.webm for Opus, .m4a for AAC) and restore rebuilds duration, thumbnail and artists
+- Restored songs appear in the Downloaded filter
+- Fix search "All" tab loading forever
+- First signed release build (minified, smaller and faster than debug)
