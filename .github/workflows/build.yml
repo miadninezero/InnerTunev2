@@ -31,8 +31,10 @@ jobs:
           distribution: "zulu"
           cache: 'gradle'
 
-      - name: Build debug APK and run jvm tests
-        run: ./gradlew assembleDebug testDebugUnitTest --stacktrace
+      - name: Build debug APK and run unit tests
+        run: >
+          ./gradlew :app:assembleDebug :app:testDebugUnitTest
+          :innertube:test :kugou:test :kizzy:test :lrclib:test --stacktrace
         env:
           # Empty when the secret is missing: the build then signs with AGP's default debug key.
           MUSIC_DEBUG_KEYSTORE_FILE: ${{ env.HAS_KEYSTORE == 'true' && 'music-debug.jks' || '' }}

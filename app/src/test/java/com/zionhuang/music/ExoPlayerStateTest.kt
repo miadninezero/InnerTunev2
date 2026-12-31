@@ -15,6 +15,7 @@ import io.ktor.client.call.body
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertTrue
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -25,6 +26,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
+@Ignore("Live YouTube network + ExoPlayer integration test; run manually, not in CI")
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
 class ExoPlayerStateTest {

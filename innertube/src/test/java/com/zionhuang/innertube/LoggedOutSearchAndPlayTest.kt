@@ -6,8 +6,10 @@ import com.zionhuang.innertube.models.response.PlayerResponse
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.junit.Ignore
 import org.junit.Test
 
+@Ignore("Live YouTube network test; run manually, not in CI")
 class LoggedOutSearchAndPlayTest {
 
     @Test

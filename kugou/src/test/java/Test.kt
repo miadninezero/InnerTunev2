@@ -2,8 +2,10 @@ import com.zionhuang.kugou.KuGou
 import com.zionhuang.kugou.KuGou.generateKeyword
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
+import org.junit.Ignore
 import org.junit.Test
 
+@Ignore("Live Kugou network test; run manually, not in CI")
 class Test {
     @Test
     fun test() = runBlocking {
