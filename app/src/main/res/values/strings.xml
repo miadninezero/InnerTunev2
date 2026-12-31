@@ -203,6 +203,7 @@
     <string name="error_no_internet">No network connection</string>
     <string name="error_timeout">Timeout</string>
     <string name="error_unknown">Unknown error</string>
+    <string name="error_playback_failed">Couldn\'t play this track — tap to retry</string>
     <string name="error_playability_reason">Playback unavailable: %1$s</string>
     <string name="error_playability_geo">Not available in your country</string>
     <string name="error_playability_private">This video is private</string>

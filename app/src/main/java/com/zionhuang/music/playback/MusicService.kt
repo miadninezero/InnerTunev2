@@ -194,8 +194,8 @@ class MusicService : MediaLibraryService(),
     private var discordRpc: DiscordRPC? = null
 
     private val songUrlCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Long>>()
-    private var retryCount = 0
-    private var lastFailedMediaId: String? = null
+    private val streamRetryPolicy = StreamRetryPolicy()
+    private var retryJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -558,6 +558,8 @@ class MusicService : MediaLibraryService(),
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        // A pending recovery belongs to the item that failed; a manual skip must not be pulled back.
+        retryJob?.cancel()
         // Auto load more songs
         if (dataStore.get(AutoLoadMoreKey, true) &&
             reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT &&
@@ -618,7 +620,7 @@ class MusicService : MediaLibraryService(),
     }
 
     override fun onPlayerError(error: PlaybackException) {
-        val currentId = currentMediaMetadata.value?.id
+        val currentId = currentMediaMetadata.value?.id ?: player.currentMediaItem?.mediaId
         val currentPos = player.currentPosition
         val currentIdx = player.currentMediaItemIndex
 
@@ -640,27 +642,27 @@ class MusicService : MediaLibraryService(),
             }
         }
 
-        // Automatic retry logic: retry up to 2 times for transient/network/URL expiration issues
-        val isSameSong = (currentId != null && currentId == lastFailedMediaId)
-        if (isSameSong) {
-            retryCount++
-        } else {
-            lastFailedMediaId = currentId
-            retryCount = 1
-        }
-
-        val canRetry = retryCount <= 2 && isInternetAvailable(this) && currentId != null
+        // Recover a refused/expired stream URL (HTTP 403/410, network, resolution failures) by
+        // re-preparing the item: the ResolvingDataSource then asks YouTube.player() for a fresh URL.
+        val canRetry = streamRetryPolicy.shouldRetry(
+            mediaId = currentId,
+            errorCode = error.errorCode,
+            nowMs = System.currentTimeMillis(),
+            networkAvailable = isInternetAvailable(this),
+        )
 
         if (canRetry) {
-            android.util.Log.i("MusicService", "Attempting automatic stream recovery for $currentId (attempt $retryCount) at $currentPos ms")
+            val attempt = streamRetryPolicy.attempts
+            android.util.Log.i("MusicService", "Attempting automatic stream recovery for $currentId (attempt $attempt) at $currentPos ms")
             com.zionhuang.music.utils.LogBuffer.appendToLiveFile(
                 this,
                 "MusicService",
                 "I",
-                "Attempting automatic stream recovery for $currentId (attempt $retryCount) at $currentPos ms"
+                "Attempting automatic stream recovery for $currentId (attempt $attempt) at $currentPos ms"
             )
-            scope.launch(Dispatchers.Main) {
-                delay(300L * retryCount)
+            retryJob?.cancel()
+            retryJob = scope.launch(Dispatchers.Main) {
+                delay(300L * attempt)
                 if (player.currentMediaItemIndex == currentIdx) {
                     if (currentIdx >= 0) {
                         player.seekTo(currentIdx, currentPos)
@@ -683,7 +685,9 @@ class MusicService : MediaLibraryService(),
     }
 
     fun retryCurrentItem() {
-        val currentId = currentMediaMetadata.value?.id
+        retryJob?.cancel()
+        streamRetryPolicy.reset()
+        val currentId = currentMediaMetadata.value?.id ?: player.currentMediaItem?.mediaId
         val currentPos = player.currentPosition
         val currentIdx = player.currentMediaItemIndex
         if (currentId != null) {
@@ -692,7 +696,6 @@ class MusicService : MediaLibraryService(),
                 database.query { deleteFormat(currentId) }
             }
         }
-        retryCount = 0
         if (currentIdx >= 0) {
             player.seekTo(currentIdx, currentPos)
         }

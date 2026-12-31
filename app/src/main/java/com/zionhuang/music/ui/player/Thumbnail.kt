@@ -100,9 +100,8 @@ fun Thumbnail(
                 .padding(32.dp)
                 .align(Alignment.Center)
         ) {
-            error?.let { error ->
+            error?.let {
                 PlaybackError(
-                    error = error,
                     retry = { playerConnection.retryCurrentItem() }
                 )
             }

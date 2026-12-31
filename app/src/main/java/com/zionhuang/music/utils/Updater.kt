@@ -1,7 +1,6 @@
 package com.zionhuang.music.utils
 
 import android.content.Context
-import com.zionhuang.music.BuildConfig
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
@@ -33,17 +32,18 @@ object Updater {
         private set
 
     /**
-     * Version name of the installed package, read from PackageManager instead of
-     * [BuildConfig.VERSION_NAME]. Gradle's generated BuildConfig holds a compile-time constant
-     * that Kotlin inlines into every call site, so an incremental build after a version bump can
+     * Version name of the installed package, read from PackageManager. Do not fall back to
+     * the generated BuildConfig constant: Gradle emits it as a compile-time constant that
+     * Kotlin inlines into every call site, so an incremental build after a version bump can
      * keep the previous string in already-compiled classes while the manifest carries the new
-     * one (v0.5.14 shipped that way and kept reporting an update was available for itself).
+     * one (v0.5.14 shipped that way and kept offering an update for itself).
+     * PackageManager is the installed truth; "unknown" is only a should-never-happen guard.
      */
     @Suppress("DEPRECATION")
     fun currentVersion(context: Context): String =
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull()?.takeIf { it.isNotBlank() } ?: BuildConfig.VERSION_NAME
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: "unknown"
 
     /**
      * Returns the latest release version of this fork as `X.Y.Z` (the leading `v` of the

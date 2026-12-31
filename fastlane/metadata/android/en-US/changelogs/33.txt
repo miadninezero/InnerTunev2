@@ -1,0 +1,5 @@
+- Playback: refused or expired stream URLs (HTTP 403/410, network and resolution errors) are now re-resolved automatically up to twice and resume at the same position; the retry counter resets on a new track, a manual retry, or after playback recovers
+- The player error screen shows "Couldn't play this track — tap to retry" instead of the raw ExoPlayer/HTTP message
+- Size and version: the app reads its version only from the installed package (no compile-time constant fallback), so a stale version string can no longer be embedded by an incremental build
+- Release tooling: added scripts/release.sh to build, verify (manifest, signature, source invariants), publish to GitHub and confirm releases/latest
+- Version 0.5.17

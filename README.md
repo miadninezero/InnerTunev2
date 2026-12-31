@@ -40,6 +40,7 @@ This fork includes several critical bug fixes and powerful new features aimed at
 - **No duplicate exports after reinstall (v0.5.14):** if `Download/InnerTune` already holds a song's file (e.g. after restoring a `.backup` or reinstalling), the export detects MediaStore's renamed copy and skips it instead of leaving `Song (1).webm` behind.
 - **Update check fix (v0.5.15):** the app reads its version from the installed package instead of the build-time constant, so it no longer offers an update for a version it already runs; the check also handles GitHub errors and prefixed release names.
 - **Playback recovery (v0.5.16):** added YouTube's `IOS_PRODUCER` client as a fallback (plain m4a stream URLs, no proof-of-origin token required) and refresh the visitorData once when YouTube answers OK but every stream URL fails validation — fixes `Source error (2004): Response code: 403` when VISIONOS or the stored visitorData is refused.
+- **Player recovery + error UX (v0.5.17):** a mid-song refused/expired stream URL is re-resolved automatically (up to twice) and resumes at the same position, with the retry budget reset on track change, manual retry or recovery; the player error screen now shows a short "Couldn't play this track — tap to retry" instead of the raw error; the app reads its version solely from the installed package; releases use `scripts/release.sh` (build, verify manifest/signature, publish, confirm latest).
 
 ## Screenshots
 

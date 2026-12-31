@@ -13,12 +13,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.PlaybackException
 import com.zionhuang.music.R
 
 @Composable
 fun PlaybackError(
-    error: PlaybackException,
     retry: () -> Unit,
 ) {
     Row(
@@ -36,13 +34,10 @@ fun PlaybackError(
             tint = MaterialTheme.colorScheme.error
         )
 
-        val errorMessage = error.message?.takeIf { it.isNotBlank() && it != "null" }
-            ?: error.cause?.message?.takeIf { it.isNotBlank() && it != "null" }
-            ?: error.cause?.cause?.message?.takeIf { it.isNotBlank() && it != "null" }
-            ?: stringResource(R.string.error_unknown)
-
+        // Keep the technical cause out of the player UI (it is already written to LogBuffer by
+        // MusicService.onPlayerError); show one short, actionable line instead.
         Text(
-            text = errorMessage,
+            text = stringResource(R.string.error_playback_failed),
             style = MaterialTheme.typography.bodyMedium
         )
     }
