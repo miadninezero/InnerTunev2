@@ -78,6 +78,17 @@ android {
             applicationIdSuffix = ".debug"
         }
     }
+    // Per-ABI APKs: the bundled ML Kit Translate libraries take ~16 MB per ABI, so a
+    // universal APK is ~72 MB while the arm64-v8a split is ~24 MB. x86_64 is kept for
+    // emulators; release.sh publishes the two phone ABIs.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
+    }
     buildFeatures {
         buildConfig = true
         compose = true
@@ -106,7 +117,7 @@ android {
         includeInBundle = false
     }
     lint {
-        lintConfig = file("app/lint.xml")
+        lintConfig = file("lint.xml")
     }
 }
 

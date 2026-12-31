@@ -30,11 +30,17 @@ VERSION_CODE=$(grep -m1 -E '^[[:space:]]*versionCode[[:space:]]*=' app/build.gra
 [ -n "$VERSION_CODE" ] || fail "could not read versionCode from app/build.gradle.kts"
 TAG="v$VERSION_NAME"
 CHANGELOG="fastlane/metadata/android/en-US/changelogs/${VERSION_CODE}.txt"
-APK="app/build/outputs/apk/release/app-release.apk"
+APK_DIR="app/build/outputs/apk/release"
+ABIS=(arm64-v8a armeabi-v7a)
 
 [ -s "$CHANGELOG" ] || fail "changelog $CHANGELOG is missing or empty"
 [ -z "$(git status --porcelain)" ] || fail "working tree is dirty; commit or stash first"
 command -v gh >/dev/null 2>&1 || fail "gh CLI is not installed"
+# Without a release keystore AGP emits app-<abi>-release-unsigned.apk; fail before building.
+SIGNED=0
+if [ -f keystore.properties ] && grep -q 'storeFile' keystore.properties; then SIGNED=1; fi
+if [ -n "${RELEASE_KEYSTORE_FILE:-}" ]; then SIGNED=1; fi
+[ "$SIGNED" = 1 ] || fail "release signing is not configured (keystore.properties or RELEASE_KEYSTORE_FILE)"
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
     fail "tag $TAG already exists"
 fi
@@ -68,17 +74,28 @@ if ! bash gradlew :app:assembleRelease --no-daemon \
     fail "gradle build failed (full log: $LOG)"
 fi
 tail -3 "$LOG"
-[ -s "$APK" ] || fail "APK was not produced at $APK"
+for abi in "${ABIS[@]}"; do
+    [ -s "$APK_DIR/app-${abi}-release.apk" ] || fail "APK was not produced at $APK_DIR/app-${abi}-release.apk"
+done
 
-echo "==> Verifying manifest and signature"
-BADGING=$("$BUILD_TOOLS/aapt2" dump badging "$APK")
-echo "$BADGING" | grep -q "name='com.aistudio.innertune.vntqpk'" || fail "unexpected package name"
-echo "$BADGING" | grep -q "versionCode='$VERSION_CODE'" || fail "APK versionCode does not match $VERSION_CODE"
-echo "$BADGING" | grep -q "versionName='$VERSION_NAME'" || fail "APK versionName does not match $VERSION_NAME"
-"$BUILD_TOOLS/apksigner" verify "$APK" || fail "APK signature verification failed"
+echo "==> Verifying manifests and signatures"
+for abi in "${ABIS[@]}"; do
+    APK="$APK_DIR/app-${abi}-release.apk"
+    BADGING=$("$BUILD_TOOLS/aapt2" dump badging "$APK")
+    echo "$BADGING" | grep -q "name='com.aistudio.innertune.vntqpk'" || fail "unexpected package name ($abi)"
+    echo "$BADGING" | grep -q "versionCode='$VERSION_CODE'" || fail "APK versionCode does not match $VERSION_CODE ($abi)"
+    echo "$BADGING" | grep -q "versionName='$VERSION_NAME'" || fail "APK versionName does not match $VERSION_NAME ($abi)"
+    "$BUILD_TOOLS/apksigner" verify "$APK" || fail "APK signature verification failed ($abi)"
+done
+
+STAGE=$(mktemp -d)
+trap 'rm -rf "$STAGE"' EXIT
+for abi in "${ABIS[@]}"; do
+    cp "$APK_DIR/app-${abi}-release.apk" "$STAGE/InnerTune-${VERSION_NAME}-${abi}.apk"
+done
 
 echo "==> Publishing $TAG"
-gh release create "$TAG" "$APK" \
+gh release create "$TAG" "$STAGE"/InnerTune-"$VERSION_NAME"-*.apk \
     -R "$REPO" \
     --target "$(git rev-parse HEAD)" \
     --title "InnerTune $TAG" \
@@ -86,8 +103,11 @@ gh release create "$TAG" "$APK" \
     --latest
 
 echo "==> Confirming release is latest"
-gh release view "$TAG" -R "$REPO" --json assets -q '.assets[].name' | grep -qx 'app-release.apk' \
-    || fail "APK asset is missing from release $TAG"
+ASSETS=$(gh release view "$TAG" -R "$REPO" --json assets -q '.assets[].name')
+for abi in "${ABIS[@]}"; do
+    echo "$ASSETS" | grep -qx "InnerTune-${VERSION_NAME}-${abi}.apk" \
+        || fail "asset InnerTune-${VERSION_NAME}-${abi}.apk is missing from release $TAG"
+done
 LATEST=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" \
     | python3 -c 'import json,sys; print(json.load(sys.stdin).get("tag_name",""))')
 [ "$LATEST" = "$TAG" ] || fail "GitHub releases/latest is '$LATEST', expected '$TAG'"
