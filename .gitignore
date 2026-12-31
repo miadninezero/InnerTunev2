@@ -91,3 +91,11 @@ lint/tmp/
 
 .kotlin
 output-metadata.json
+
+# local dev artifacts that must never be committed
+/.env
+/.env.*
+/metadata.json
+live_logcat*.txt
+filtered_live_logs*.txt
+/dist
