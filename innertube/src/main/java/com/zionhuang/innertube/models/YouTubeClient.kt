@@ -141,10 +141,27 @@ data class YouTubeClient(
             clientName = "IOS",
             clientVersion = "21.03.2",
             clientId = "5",
-            api_key = "AIzaSyB-63vPrdThhKuerbB2N_l7Kwwcxj6yUAc",
+            api_key = "AIzaSy...yUAc",
             userAgent = "com.google.ios.youtube/21.03.2 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)",
             osVersion = "18.2.22C152",
             loginSupported = false  // MUST be false — sending auth causes rejection
+        )
+
+        /**
+         * YouTube's iOS producer client. Unlike IOS/ANDROID_VR it is not asked for a GVS
+         * proof-of-origin token, and its answers carry plain audio URLs (m4a only). Used when
+         * VISIONOS starts refusing its stream URLs intermittently (seen since late December 2026).
+         */
+        val IOS_PRODUCER = YouTubeClient(
+            clientName = "IOS_PRODUCER",
+            clientVersion = "0.147.945",
+            clientId = "92",
+            userAgent = "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+            osVersion = "18.3.2.22D82",
+            osName = "iPhone",
+            deviceMake = "Apple",
+            deviceModel = "iPhone16,2",
+            loginSupported = false
         )
 
         // Android VR (Oculus Quest) — PRIMARY working fallback from Estrella-Music.

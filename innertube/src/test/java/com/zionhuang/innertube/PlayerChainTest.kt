@@ -74,7 +74,37 @@ class PlayerChainTest {
                 "player:101:1.02", "probe:bytes=984-999",
                 "player:101:1.04", "probe:bytes=984-999",
                 "player:101:1.02", "probe:bytes=984-999",
+                "player:92:0.147.945",
                 "player:5:21.03.2", "probe:bytes=984-999",
+            ),
+            calls,
+        )
+    }
+
+    @Test
+    fun visionOsRefusalFallsThroughToIosProducer() = runBlocking {
+        installMock(
+            onPlayer = { ua, _ ->
+                when (ua) {
+                    VISIONOS_UA, VISIONOS_104_UA, VISIONOS_SAFARI_UA ->
+                        refused("LOGIN_REQUIRED", "Sign in to confirm you're not a bot")
+                    IOS_PRODUCER_UA -> okWith("https://media.test/producer.m4a")
+                    else -> null
+                }
+            },
+            onProbe = { HttpStatusCode.PartialContent },
+        )
+        YouTube.visitorData = "visitor-1"
+
+        val response = YouTube.player("video").getOrThrow()
+
+        assertEquals("https://media.test/producer.m4a", response.streamingData!!.adaptiveFormats.first().url)
+        assertEquals(
+            listOf(
+                "player:101:1.02",
+                "player:101:1.04",
+                "player:101:1.02",
+                "player:92:0.147.945", "probe:bytes=984-999",
             ),
             calls,
         )
@@ -96,7 +126,9 @@ class PlayerChainTest {
 
         // VISIONOS's answer is kept as the fallback, not the last client's.
         assertEquals("https://media.test/track1.webm", response.streamingData!!.adaptiveFormats.first().url)
-        assertEquals(5, calls.count { it.startsWith("player:") })
+        // Six clients, then one visitor-less mint call; the mock issues no visitorData, so the
+        // chain is not walked a second time and the first playable answer is returned.
+        assertEquals(7, calls.count { it.startsWith("player:") })
         assertEquals("player:28:1.61.48", calls.last { it.startsWith("player:") })
     }
 
@@ -123,8 +155,8 @@ class PlayerChainTest {
         assertEquals("fresh", YouTube.visitorData)
         // The adopted visitorData is handed to the app so it can persist it.
         assertEquals(listOf("fresh"), persisted)
-        // Five refused clients, one visitor-less mint call, then one successful VISIONOS call.
-        assertEquals(7, calls.count { it.startsWith("player:") })
+        // Six refused clients, one visitor-less mint call, then one successful VISIONOS call.
+        assertEquals(8, calls.count { it.startsWith("player:") })
         // VISIONOS 1.02 is asked in both passes, plus the Safari identity shares the version.
         assertEquals(3, calls.count { it == "player:101:1.02" })
     }
@@ -147,8 +179,8 @@ class PlayerChainTest {
 
         assertEquals("LOGIN_REQUIRED", response.playabilityStatus.status)
         assertEquals("stale", YouTube.visitorData)
-        // Five refused clients plus the single mint call; no second walk of the chain.
-        assertEquals(6, calls.count { it.startsWith("player:") })
+        // Six refused clients plus the single mint call; no second walk of the chain.
+        assertEquals(7, calls.count { it.startsWith("player:") })
     }
 
     @Test
@@ -164,7 +196,34 @@ class PlayerChainTest {
         val response = YouTube.player("video").getOrThrow()
 
         assertEquals("UNPLAYABLE", response.playabilityStatus.status)
-        assertEquals(5, calls.count { it.startsWith("player:") })
+        assertEquals(6, calls.count { it.startsWith("player:") })
+    }
+
+    @Test
+    fun allProbesFailRetriesWithFreshVisitorData() = runBlocking {
+        val persisted = mutableListOf<String>()
+        YouTube.onVisitorDataChanged = { persisted += it }
+        installMock(
+            onPlayer = { _, visitorData ->
+                when (visitorData) {
+                    "stale" -> okWith("https://media.test/stale.webm")
+                    null -> refused("LOGIN_REQUIRED", "Sign in to confirm you're not a bot", visitorData = "fresh")
+                    "fresh" -> okWith("https://media.test/fresh.webm")
+                    else -> null
+                }
+            },
+            onProbe = { url -> if (url.contains("/fresh")) HttpStatusCode.PartialContent else HttpStatusCode.Forbidden },
+        )
+        YouTube.visitorData = "stale"
+
+        val response = YouTube.player("video").getOrThrow()
+
+        assertEquals("https://media.test/fresh.webm", response.streamingData!!.adaptiveFormats.first().url)
+        assertEquals("fresh", YouTube.visitorData)
+        assertEquals(listOf("fresh"), persisted)
+        // Six clients + six probes, the visitor-less mint call, then a fresh VISIONOS answer + probe.
+        assertEquals(8, calls.count { it.startsWith("player:") })
+        assertEquals(7, calls.count { it.startsWith("probe:") })
     }
 
     @Test
@@ -227,5 +286,6 @@ class PlayerChainTest {
         val VISIONOS_104_UA = YouTubeClient.VISIONOS_1_04.userAgent
         val VISIONOS_SAFARI_UA = YouTubeClient.VISIONOS_SAFARI.userAgent
         val IOS_UA = YouTubeClient.IOS.userAgent
+        val IOS_PRODUCER_UA = YouTubeClient.IOS_PRODUCER.userAgent
     }
 }

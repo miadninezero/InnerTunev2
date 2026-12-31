@@ -1,0 +1,3 @@
+- Fixed "Source error" / unable to stream: added YouTube's IOS_PRODUCER client as a fallback (plain m4a stream URLs that need no proof-of-origin token)
+- When YouTube answers OK but every client's stream URL is refused, the app now refreshes its visitorData and retries once
+- Version 0.5.16

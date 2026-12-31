@@ -29,7 +29,7 @@ A Material 3 YouTube Music client for Android
 
 ## What's New in this Custom Version
 This fork includes several critical bug fixes and powerful new features aimed at stability and local music backup:
-- **YouTube Playback Fix:** Resolved the "unsupported device", "no stream" and mid-song `403` errors with a VISIONOS-first InnerTube client chain (`VISIONOS → IOS → ANDROID_VR`), stream-URL validation before playback, and automatic recovery when YouTube asks for a bot check.
+- **YouTube Playback Fix:** Resolved the "unsupported device", "no stream" and mid-song `403` errors with a VISIONOS-first InnerTube client chain (`VISIONOS → IOS_PRODUCER → IOS → ANDROID_VR`), stream-URL validation before playback, and automatic recovery when YouTube asks for a bot check or refuses every stream URL.
 - **Search "All" Tab Fix:** Fixed the infinite loading spinner when searching for songs in the "All" tab by bypassing YouTube's structurally unreliable JSON response and routing searches to the stable "Songs" API.
 - **Direct Local Sync & Export:** Whenever you download a song, the audio file (in its real format: `.webm` for Opus, `.m4a` for AAC) and its `.lrc` lyrics are automatically exported to your phone's public `Download/InnerTune/` folder.
 - **One-Tap Library Restoration:** If you ever uninstall and reinstall the app, go to **Settings > Backup & restore > Restore library from folder** and pick `Download/InnerTune` (or `Download`). Restore now reads files saved by older versions too (`.m4a`, `.webm`, `.opus`, `.oga`, `.mka`, nested folders and different `[id]` filename styles), rebuilds the library, lyrics and downloaded filter, and plays the existing files offline without re-downloading.
@@ -39,6 +39,7 @@ This fork includes several critical bug fixes and powerful new features aimed at
 - **Storage cleanup (v0.5.13):** **Settings > Storage > Clean up storage** removes leftover duplicate copies of downloaded songs and lyrics from `Download/InnerTune` and frees the space.
 - **No duplicate exports after reinstall (v0.5.14):** if `Download/InnerTune` already holds a song's file (e.g. after restoring a `.backup` or reinstalling), the export detects MediaStore's renamed copy and skips it instead of leaving `Song (1).webm` behind.
 - **Update check fix (v0.5.15):** the app reads its version from the installed package instead of the build-time constant, so it no longer offers an update for a version it already runs; the check also handles GitHub errors and prefixed release names.
+- **Playback recovery (v0.5.16):** added YouTube's `IOS_PRODUCER` client as a fallback (plain m4a stream URLs, no proof-of-origin token required) and refresh the visitorData once when YouTube answers OK but every stream URL fails validation — fixes `Source error (2004): Response code: 403` when VISIONOS or the stored visitorData is refused.
 
 ## Screenshots
 

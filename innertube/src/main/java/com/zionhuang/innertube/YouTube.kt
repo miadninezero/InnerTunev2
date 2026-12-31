@@ -14,6 +14,7 @@ import com.zionhuang.innertube.models.WatchEndpoint
 import com.zionhuang.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_ATV
 import com.zionhuang.innertube.models.YouTubeClient.Companion.ANDROID_VR_NO_AUTH
 import com.zionhuang.innertube.models.YouTubeClient.Companion.IOS
+import com.zionhuang.innertube.models.YouTubeClient.Companion.IOS_PRODUCER
 import com.zionhuang.innertube.models.YouTubeClient.Companion.VISIONOS
 import com.zionhuang.innertube.models.YouTubeClient.Companion.VISIONOS_1_04
 import com.zionhuang.innertube.models.YouTubeClient.Companion.VISIONOS_SAFARI
@@ -474,6 +475,7 @@ object YouTube {
         VISIONOS,
         VISIONOS_1_04,
         VISIONOS_SAFARI,
+        IOS_PRODUCER,
         IOS,
         ANDROID_VR_NO_AUTH,
     )
@@ -494,7 +496,9 @@ object YouTube {
      * When every client is refused with the bot check — usually a visitorData YouTube no
      * longer accepts; it answers LOGIN_REQUIRED "Sign in to confirm you're not a bot" for
      * every client alike — the chain is walked once more with a visitorData YouTube has just
-     * issued.
+     * issued. The same retry runs when every client answered OK but all of their stream URLs
+     * failed the probe: a visitorData issued while YouTube distrusted the connection keeps
+     * VISIONOS handing out URLs that answer 403, even after the connection is fine again.
      */
     suspend fun player(videoId: String, playlistId: String? = null): Result<PlayerResponse> = runCatching {
         val log = Logger.getLogger("YTPlayer")
@@ -502,10 +506,15 @@ object YouTube {
         ensureVisitorData(videoId, log)
 
         var chain = tryClients(videoId, playlistId, log)
-        if (chain.response == null && chain.fallback == null && chain.sawBotCheck && !visitorData.isNullOrBlank()) {
+        // Walk the chain once more with a freshly issued visitorData when every client was
+        // refused with the bot check, or when every client's stream URLs failed the probe:
+        // a visitorData YouTube issued while it distrusted the network keeps VISIONOS answering
+        // OK with URLs that 403, even after the network is fine again, while a new one works.
+        val allStreamsFailed = chain.response == null && chain.fallback != null
+        if (chain.response == null && !visitorData.isNullOrBlank() && (chain.sawBotCheck || allStreamsFailed)) {
             val fresh = issueFreshVisitorData(videoId, log)
             if (!fresh.isNullOrBlank() && fresh != visitorData) {
-                log.info("[$videoId] All clients refused the stored visitorData — retrying once with a fresh one")
+                log.info("[$videoId] All clients refused or their streams failed — retrying once with a fresh visitorData")
                 visitorData = fresh
                 onVisitorDataChanged?.invoke(fresh)
                 chain = tryClients(videoId, playlistId, log)
