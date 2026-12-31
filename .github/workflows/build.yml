@@ -18,7 +18,7 @@ jobs:
     env:
       HAS_KEYSTORE: ${{ secrets.KEYSTORE != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Decode Keystore
         if: env.HAS_KEYSTORE == 'true'
@@ -42,7 +42,7 @@ jobs:
           MUSIC_DEBUG_SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app
           path: app/build/outputs/apk/debug/*.apk
