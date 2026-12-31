@@ -2,4 +2,5 @@
 - The player error screen shows "Couldn't play this track — tap to retry" instead of the raw ExoPlayer/HTTP message
 - Size and version: the app reads its version only from the installed package (no compile-time constant fallback), so a stale version string can no longer be embedded by an incremental build
 - Release tooling: added scripts/release.sh to build, verify (manifest, signature, source invariants), publish to GitHub and confirm releases/latest
+- Important: v0.5.17 is signed with a new release key. If you have an older version installed, uninstall it once before installing this update (Android refuses to update apps signed with a different key)
 - Version 0.5.17

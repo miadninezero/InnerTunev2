@@ -68,8 +68,8 @@ BUILD_TOOLS=$(find "$SDK/build-tools" -maxdepth 1 -mindepth 1 -type d 2>/dev/nul
 echo "==> Building $TAG (versionCode $VERSION_CODE)"
 LOG="${TMPDIR:-/tmp}/innertune-release-$TAG.log"
 if ! bash gradlew :app:assembleRelease --no-daemon \
-    -Dorg.gradle.jvmargs="-Xmx1500m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8" \
-    -Dkotlin.daemon.jvm.options="-Xmx700m" --max-workers=1 >"$LOG" 2>&1; then
+    -Dorg.gradle.jvmargs="-Xmx1400m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8" \
+    -Dkotlin.daemon.jvm.options="-Xmx512m" --max-workers=1 >"$LOG" 2>&1; then
     tail -40 "$LOG" >&2
     fail "gradle build failed (full log: $LOG)"
 fi
