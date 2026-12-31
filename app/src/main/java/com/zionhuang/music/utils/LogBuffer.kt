@@ -17,6 +17,7 @@ object LogBuffer {
     private val buffer = ArrayDeque<String>()
     private const val MAX_LINES = 2000
     private const val LIVE_LOG_FILE_NAME = "current.log"
+    private const val MAX_FILE_BYTES = 512 * 1024L
 
     fun append(tag: String, level: String, message: String, throwable: Throwable? = null) {
         val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
@@ -47,6 +48,13 @@ object LogBuffer {
                 buffer.addLast(sw.toString())
             }
             while (buffer.size > MAX_LINES) buffer.removeFirst()
+
+            // Keep the live log bounded: rotate to a single .1 file once it grows too large.
+            if (file.length() > MAX_FILE_BYTES) {
+                val rotated = File(dir, "$LIVE_LOG_FILE_NAME.1")
+                if (rotated.exists()) rotated.delete()
+                file.renameTo(rotated)
+            }
 
             file.appendText(header + System.lineSeparator())
             if (throwable != null) {

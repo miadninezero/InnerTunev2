@@ -26,9 +26,11 @@ object TranslationHelper {
                 lyrics.lyrics.lines().joinToString(separator = "\n") { it.replace("\\[\\d{2}:\\d{2}.\\d{2,3}\\] *".toRegex(), "") }
             ).await()
         )
-        val targetLanguage = TranslateLanguage.fromLanguageTag(
-            Locale.getDefault().toLanguageTag().substring(0..1)
-        )
+        val locale = Locale.getDefault()
+        // Use the full BCP-47 tag first so 3-letter languages (e.g. "fil") are not truncated to
+        // two letters; strip the traditional-Chinese region marker ML Kit doesn't know.
+        val targetLanguage = TranslateLanguage.fromLanguageTag(locale.toLanguageTag().replace("-Hant", ""))
+            ?: TranslateLanguage.fromLanguageTag(locale.language)
         return if (sourceLanguage == null || targetLanguage == null || sourceLanguage == targetLanguage) {
             lyrics
         } else {

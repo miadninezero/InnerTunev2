@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.zionhuang.music.MainActivity
 import com.zionhuang.music.R
 import com.zionhuang.music.db.InternalDatabase
@@ -19,7 +20,8 @@ import com.zionhuang.music.playback.MusicService.Companion.PERSISTENT_QUEUE_FILE
 import com.zionhuang.music.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -32,71 +34,89 @@ class BackupRestoreViewModel @Inject constructor(
     val database: MusicDatabase,
 ) : ViewModel() {
     fun backup(context: Context, uri: Uri) {
-        runCatching {
-            context.applicationContext.contentResolver.openOutputStream(uri)?.use {
-                it.buffered().zipOutputStream().use { outputStream ->
-                    (context.filesDir / "datastore" / SETTINGS_FILENAME).inputStream().buffered().use { inputStream ->
-                        outputStream.putNextEntry(ZipEntry(SETTINGS_FILENAME))
-                        inputStream.copyTo(outputStream)
-                    }
-                    runBlocking(Dispatchers.IO) {
-                        database.checkpoint()
-                    }
-                    FileInputStream(database.openHelper.writableDatabase.path).use { inputStream ->
-                        outputStream.putNextEntry(ZipEntry(InternalDatabase.DB_NAME))
-                        inputStream.copyTo(outputStream)
-                    }
+        // Copying the database and settings can take seconds on a large library; keep it off
+        // the main thread so the SAF picker callback never blocks the UI.
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    appContext.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.buffered().zipOutputStream().use { outputStream ->
+                            (appContext.filesDir / "datastore" / SETTINGS_FILENAME).inputStream().buffered().use { inputStream ->
+                                outputStream.putNextEntry(ZipEntry(SETTINGS_FILENAME))
+                                inputStream.copyTo(outputStream)
+                                outputStream.closeEntry()
+                            }
+                            database.checkpoint()
+                            FileInputStream(database.openHelper.writableDatabase.path).use { inputStream ->
+                                outputStream.putNextEntry(ZipEntry(InternalDatabase.DB_NAME))
+                                inputStream.copyTo(outputStream)
+                                outputStream.closeEntry()
+                            }
+                        }
+                    } ?: error("Could not open the backup destination")
                 }
             }
-        }.onSuccess {
-            Toast.makeText(context, R.string.backup_create_success, Toast.LENGTH_SHORT).show()
-        }.onFailure {
-            reportException(it)
-            Toast.makeText(context, R.string.backup_create_failed, Toast.LENGTH_SHORT).show()
+            result.onSuccess {
+                Toast.makeText(appContext, R.string.backup_create_success, Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                reportException(it)
+                Toast.makeText(appContext, R.string.backup_create_failed, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
     fun restore(context: Context, uri: Uri) {
-        runCatching {
-            context.applicationContext.contentResolver.openInputStream(uri)?.use {
-                it.zipInputStream().use { inputStream ->
-                    var entry = tryOrNull { inputStream.nextEntry } // prevent ZipException
-                    while (entry != null) {
-                        when (entry.name) {
-                            SETTINGS_FILENAME -> {
-                                (context.filesDir / "datastore" / SETTINGS_FILENAME).outputStream().use { outputStream ->
-                                    inputStream.copyTo(outputStream)
-                                }
-                            }
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { restoreFromZip(appContext, uri) }
+            }
+            result.onSuccess {
+                appContext.stopService(Intent(appContext, MusicService::class.java))
+                appContext.filesDir.resolve(PERSISTENT_QUEUE_FILE).delete()
+                appContext.startActivity(
+                    Intent(appContext, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                exitProcess(0)
+            }.onFailure {
+                reportException(it)
+                Toast.makeText(appContext, R.string.restore_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
-                            InternalDatabase.DB_NAME -> {
-                                runBlocking(Dispatchers.IO) {
-                                    database.checkpoint()
-                                }
-                                val databaseFile = File(
-                                    database.openHelper.writableDatabase.path
-                                        ?: context.getDatabasePath(InternalDatabase.DB_NAME).path
-                                )
-                                database.close()
-                                deleteDatabaseSidecars(databaseFile)
-                                FileOutputStream(databaseFile).use { outputStream ->
-                                    inputStream.copyTo(outputStream)
-                                }
-                                deleteDatabaseSidecars(databaseFile)
+    private fun restoreFromZip(context: Context, uri: Uri) {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            stream.zipInputStream().use { inputStream ->
+                var entry = tryOrNull { inputStream.nextEntry } // prevent ZipException
+                while (entry != null) {
+                    when (entry.name) {
+                        SETTINGS_FILENAME -> {
+                            (context.filesDir / "datastore" / SETTINGS_FILENAME).outputStream().use { outputStream ->
+                                inputStream.copyTo(outputStream)
                             }
                         }
-                        entry = tryOrNull { inputStream.nextEntry } // prevent ZipException
+
+                        InternalDatabase.DB_NAME -> {
+                            database.checkpoint()
+                            val databaseFile = File(
+                                database.openHelper.writableDatabase.path
+                                    ?: context.getDatabasePath(InternalDatabase.DB_NAME).path
+                            )
+                            database.close()
+                            deleteDatabaseSidecars(databaseFile)
+                            FileOutputStream(databaseFile).use { outputStream ->
+                                inputStream.copyTo(outputStream)
+                            }
+                            deleteDatabaseSidecars(databaseFile)
+                        }
                     }
+                    entry = tryOrNull { inputStream.nextEntry } // prevent ZipException
                 }
             }
-            context.stopService(Intent(context, MusicService::class.java))
-            context.filesDir.resolve(PERSISTENT_QUEUE_FILE).delete()
-            context.startActivity(Intent(context, MainActivity::class.java))
-            exitProcess(0)
-        }.onFailure {
-            reportException(it)
-            Toast.makeText(context, R.string.restore_failed, Toast.LENGTH_SHORT).show()
-        }
+        } ?: error("Could not open the backup file")
     }
 
     fun scanFolder(context: Context, folderUri: android.net.Uri) {
