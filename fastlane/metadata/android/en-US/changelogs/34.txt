@@ -1,0 +1,5 @@
+- Updates: the app can now download and install new releases itself. It picks the APK for your device's CPU, checks that the APK is signed with the same key as the installed app, then hands it to Android's installer; "Open release" is still available in the dialog
+- Restore: restoring a library now writes all songs in one database transaction and queues the downloads in-process instead of sending one service broadcast per song (much faster for large libraries)
+- Playback: upgraded Media3/ExoPlayer from 1.4.1 to 1.10.1 and compileSdk to 36
+- Privacy: the DataStore file (holds the InnerTube login cookie) is now excluded from cloud backup and device transfer
+- Version 0.5.18

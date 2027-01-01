@@ -13,14 +13,14 @@ plugins {
 
 android {
     namespace = "com.zionhuang.music"
-    compileSdk = 35
-    buildToolsVersion = "35.0.0"
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
     defaultConfig {
         applicationId = "com.aistudio.innertune.vntqpk"
         minSdk = 24
         targetSdk = 35
-        versionCode = 33
-        versionName = "0.5.17"
+        versionCode = 34
+        versionName = "0.5.18"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
