@@ -34,21 +34,35 @@ Working list from the code review of 2026-12-31. `[x]` = done on the `beta` bran
       (resolved to `app/app/lint.xml`, so lint ignored the project config).
 - [x] **TODO.md** (this file).
 
+## Beta 2 — engineering (this branch)
+
+- [x] **Media3 upgraded 1.4.1 → 1.10.1** (compileSdk 36, buildTools 36.0.0). Media3 1.11.x pulls
+      kotlin-stdlib 2.2.10 and fails against this repo's Kotlin 2.0.10 compiler, so 1.10.1 is the
+      newest drop-in; 1.11.x moves with the Kotlin 2.2+/AGP 9 toolchain upgrade below.
+- [x] **Restore batching.** `LibraryScanner` probes files outside the DB, writes every song
+      (plus artists/maps/lyrics) in one transaction via `MusicDatabase.transactionBlocking`, and
+      queues downloads in-process with `DownloadManager.addDownload` + one `sendResumeDownloads`
+      instead of one service broadcast per song.
+- [x] **Backup hygiene.** `backup_rules.xml` + `data_extraction_rules.xml` exclude `./datastore`
+      (the DataStore file holding `innerTubeCookie`) from cloud backup and device transfer.
+- [x] **In-app updates.** `Updater` fetches the release JSON, picks the APK for the device ABI
+      (`selectApkAsset`, unit-tested), downloads via OkHttp to `cacheDir/updates`, verifies the
+      APK package name + signing certificate against the installed app, then commits a
+      `PackageInstaller` session (`REQUEST_INSTALL_PACKAGES`, `UpdateInstallReceiver`). Settings
+      offers "Download & install" with "Open release" as fallback.
+- [x] Version bumped to 0.5.18 (34) with changelog `34.txt`.
+
 ## Next — P1
 
-- [ ] **Toolchain upgrade** (as of Dec 2026): Kotlin 2.0.10 → 2.5.x, AGP 8.6 / Gradle 8.7 → 9.5.x,
-      Compose 1.6.8 → 1.13.x, Material3 1.3.0-rc01 → 1.5.x, Room 2.6.1 → 2.8.x,
-      Ktor 2.3.12 → 3.6.x, targetSdk 35 → 36 (Play requires 36+ since 2026-08-31; Android 17 = 37).
-      Do Media3 1.4.1 → 1.11.x first (playback fixes), then Kotlin/AGP in steps.
+- [ ] **Toolchain upgrade (remaining)** (as of Dec 2026): Kotlin 2.0.10 → 2.5.x, AGP 8.6 /
+      Gradle 8.7 → 9.5.x, Compose 1.6.8 → 1.13.x, Material3 1.3.0-rc01 → 1.5.x,
+      Room 2.6.1 → 2.8.x, Ktor 2.3.12 → 3.6.x, targetSdk 35 → 36 (Play requires 36+ since
+      2026-08-31; Android 17 = 37). Media3 1.10.1 is done; Media3 1.11.x needs Kotlin 2.2+
+      because it pulls kotlin-stdlib 2.2.10.
 - [ ] **Lint gate** in CI (`:app:lintDebug`) once the baseline is clean.
 - [ ] **Tag-driven release workflow** (build/sign/publish from GitHub Actions). Requires release
       keystore secrets; `scripts/release.sh` currently hardcodes `/workspace/tools/...`.
 - [ ] **CI scope**: run on PRs + pushes to `dev`/`beta` only, add path filters, Gradle cache tuning.
-- [ ] **Restore performance**: `LibraryScanner` does per-song queries and one
-      `DownloadService.sendAddDownload` broadcast per file; batch DB writes in a transaction and
-      enqueue downloads once.
-- [ ] **Backup hygiene**: exclude DataStore preferences (contains the InnerTube cookie) from cloud
-      backup / device transfer now that real login is back.
 - [ ] **Enable GitHub Issues** (templates already exist) or remove the issue templates.
 - [ ] **Clean stale GitHub releases** (draft + old `v1.0.0` "Innertunev2(fixed)").
 - [ ] **Testing**: add tests for LocalSyncUtil export naming, LibraryScanner, backup/restore;
