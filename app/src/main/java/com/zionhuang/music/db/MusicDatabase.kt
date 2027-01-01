@@ -35,6 +35,13 @@ class MusicDatabase(
         }
     }
 
+    /**
+     * Blocking transaction on the calling thread (call from Dispatchers.IO). Use this when the
+     * block calls the blocking DAO methods directly, e.g. bulk-restoring a library.
+     */
+    fun <R> transactionBlocking(block: MusicDatabase.() -> R): R =
+        delegate.runInTransaction(java.util.concurrent.Callable { block(this@MusicDatabase) })
+
     fun close() = delegate.close()
 }
 

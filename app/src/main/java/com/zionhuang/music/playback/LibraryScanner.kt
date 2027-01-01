@@ -16,7 +16,6 @@ import com.zionhuang.music.utils.LogBuffer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import javax.inject.Inject
@@ -92,100 +91,165 @@ class LibraryScanner @Inject constructor(
             }
         }
 
-        var restoredCount = 0
         var failedCount = 0
+        val prepared = ArrayList<PreparedSong>(audioFiles.size)
         onProgress(0, audioFiles.size)
 
-        for ((parsed, docFile) in audioFiles) {
+        // Phase 1: probe the files and read lyrics outside any DB transaction. File I/O is the
+        // slow part; holding a write transaction across it would block the rest of the app.
+        for ((index, pair) in audioFiles.withIndex()) {
+            val (parsed, docFile) = pair
+            val songId = parsed.youtubeId
             try {
-                val songId = parsed.youtubeId
-                val now = LocalDateTime.now()
                 val probe = probeAudioFile(docFile.uri)
                 val title = parsed.title.ifBlank { probe.title ?: songId }
                 val artists = parsed.artistNames.ifEmpty { probe.artistNames }
                 val duration = if (probe.duration > 0) probe.duration else -1
-                val thumbnailUrl = "https://i.ytimg.com/vi/$songId/hqdefault.jpg"
-                val meta = MediaMetadata(
-                    id = songId,
-                    title = title,
-                    artists = artists.map { MediaMetadata.Artist(id = null, name = it) },
-                    duration = duration,
-                    thumbnailUrl = thumbnailUrl
-                )
-
-                val existing = database.song(songId).firstOrNull()
-                if (existing == null) {
-                    // Inserts the song (marked as in the library), its artists (reusing artists
-                    // already known by name) and the song-artist maps.
-                    database.insert(meta) { it.copy(inLibrary = now) }
-                } else {
-                    // Re-importing refreshes the library flag and fills metadata the song lacked;
-                    // anything the app already knows (title, artists, album) is kept.
-                    database.inLibrary(songId, now)
-                    val song = existing.song
-                    val newTitle = if (song.title.isBlank()) title else song.title
-                    val newDuration = if (song.duration <= 0 && duration > 0) duration else song.duration
-                    val newThumbnail = song.thumbnailUrl ?: thumbnailUrl
-                    if (newTitle != song.title || newDuration != song.duration || newThumbnail != song.thumbnailUrl) {
-                        database.update(
-                            song.copy(
-                                title = newTitle,
-                                duration = newDuration,
-                                thumbnailUrl = newThumbnail
-                            )
-                        )
-                    }
-                }
-
-                // Insert lyrics if found
-                val lrcDoc = lyricsMap[songId]
-                if (lrcDoc != null) {
+                val lyrics = lyricsMap[songId]?.let { lrcDoc ->
                     try {
-                        val lyricsStr = context.contentResolver.openInputStream(lrcDoc.uri)?.use { stream ->
+                        context.contentResolver.openInputStream(lrcDoc.uri)?.use { stream ->
                             stream.bufferedReader().readText()
                         }
-                        if (!lyricsStr.isNullOrBlank()) {
-                            database.upsert(LyricsEntity(id = songId, lyrics = lyricsStr))
-                        }
-                    } catch (_: Exception) { }
-                }
-
-                // Keep the document URI so playback/download can read the user's existing file
-                // even though MediaStore does not expose files created by a previous install.
-                RestoredLibrarySources.put(context, songId, docFile.uri)
-
-                // Register in ExoPlayer's download index so songs appear in the "Downloaded"
-                // filter. A failure here must not lose the database restore of this song.
-                runCatching {
-                    val existingDownload = downloadUtil.downloads.first()[songId]
-                    if (existingDownload == null || existingDownload.state != Download.STATE_COMPLETED) {
-                        val downloadRequest = DownloadRequest.Builder(songId, songId.toUri())
-                            .setCustomCacheKey(songId)
-                            .setData(title.toByteArray())
-                            .build()
-                        DownloadService.sendAddDownload(
-                            context,
-                            ExoDownloadService::class.java,
-                            downloadRequest,
-                            false
-                        )
+                    } catch (_: Exception) {
+                        null
                     }
-                }.onFailure {
-                    LogBuffer.appendToLiveFile(context, "LibraryScanner", "W", "Could not register download for $songId", it)
-                }
-
-                restoredCount++
+                }?.takeIf { it.isNotBlank() }
+                prepared.add(
+                    PreparedSong(
+                        parsed = parsed,
+                        docFile = docFile,
+                        title = title,
+                        artists = artists,
+                        duration = duration,
+                        lyrics = lyrics,
+                        now = LocalDateTime.now()
+                    )
+                )
             } catch (e: Exception) {
                 failedCount++
                 LogBuffer.appendToLiveFile(
                     context,
                     "LibraryScanner",
                     "W",
-                    "Could not restore ${parsed.youtubeId} (${docFile.name})",
+                    "Could not restore $songId (${docFile.name})",
                     e
                 )
             }
-            onProgress(restoredCount + failedCount, audioFiles.size)
+            onProgress(index + 1, audioFiles.size)
+        }
+
+        // Phase 2: write every song in a single transaction (one commit instead of thousands).
+        var restoredCount = 0
+        val restoredIds = HashSet<String>()
+        database.transactionBlocking {
+            // Look existing songs up in batches (SQLite's bind limit is 999 variables).
+            val existingById = prepared.asSequence()
+                .map { it.parsed.youtubeId }
+                .distinct()
+                .chunked(EXISTING_LOOKUP_CHUNK)
+                .flatMap { songsByIds(it) }
+                .associateBy { it.id }
+
+            for (p in prepared) {
+                val songId = p.parsed.youtubeId
+                val thumbnailUrl = "https://i.ytimg.com/vi/$songId/hqdefault.jpg"
+                try {
+                    val existing = existingById[songId]
+                    if (existing == null) {
+                        // Inserts the song (marked as in the library), its artists (reusing
+                        // artists already known by name) and the song-artist maps.
+                        val meta = MediaMetadata(
+                            id = songId,
+                            title = p.title,
+                            artists = p.artists.map { MediaMetadata.Artist(id = null, name = it) },
+                            duration = p.duration,
+                            thumbnailUrl = thumbnailUrl
+                        )
+                        insert(meta) { it.copy(inLibrary = p.now) }
+                    } else {
+                        // Re-importing refreshes the library flag and fills metadata the song
+                        // lacked; anything the app already knows is kept.
+                        inLibrary(songId, p.now)
+                        val newTitle = if (existing.title.isBlank()) p.title else existing.title
+                        val newDuration = if (existing.duration <= 0 && p.duration > 0) p.duration else existing.duration
+                        val newThumbnail = existing.thumbnailUrl ?: thumbnailUrl
+                        if (newTitle != existing.title || newDuration != existing.duration || newThumbnail != existing.thumbnailUrl) {
+                            update(
+                                existing.copy(
+                                    title = newTitle,
+                                    duration = newDuration,
+                                    thumbnailUrl = newThumbnail
+                                )
+                            )
+                        }
+                    }
+
+                    p.lyrics?.let { lyricsStr ->
+                        upsert(LyricsEntity(id = songId, lyrics = lyricsStr))
+                    }
+
+                    // Keep the document URI so playback/download can read the user's existing
+                    // file even though MediaStore does not expose files from a previous install.
+                    RestoredLibrarySources.put(context, songId, p.docFile.uri)
+
+                    restoredIds.add(songId)
+                    restoredCount++
+                } catch (e: Exception) {
+                    failedCount++
+                    LogBuffer.appendToLiveFile(
+                        context,
+                        "LibraryScanner",
+                        "W",
+                        "Could not restore $songId (${p.docFile.name})",
+                        e
+                    )
+                }
+            }
+        }
+
+        // Phase 3: register the restored files in ExoPlayer's download index in-process (no
+        // broadcast per song) and start the download service once for all of them. A failure
+        // here must not lose the DB restore.
+        runCatching {
+            val existingDownloads = downloadUtil.downloads.first()
+            var added = 0
+            for (p in prepared) {
+                val songId = p.parsed.youtubeId
+                if (songId !in restoredIds) continue
+                val existingDownload = existingDownloads[songId]
+                if (existingDownload?.state == Download.STATE_COMPLETED) continue
+                val downloadRequest = DownloadRequest.Builder(songId, songId.toUri())
+                    .setCustomCacheKey(songId)
+                    .setData(p.title.toByteArray())
+                    .build()
+                runCatching { downloadUtil.downloadManager.addDownload(downloadRequest) }
+                    .onSuccess { added++ }
+                    .onFailure { e ->
+                        LogBuffer.appendToLiveFile(
+                            context,
+                            "LibraryScanner",
+                            "W",
+                            "Could not register download for $songId",
+                            e
+                        )
+                    }
+            }
+            if (added > 0) {
+                // One service start runs every queued download and shows the progress notification.
+                DownloadService.sendResumeDownloads(
+                    context,
+                    ExoDownloadService::class.java,
+                    false
+                )
+            }
+        }.onFailure { e ->
+            LogBuffer.appendToLiveFile(
+                context,
+                "LibraryScanner",
+                "W",
+                "Could not register ${prepared.size} restored downloads",
+                e
+            )
         }
 
         LogBuffer.appendToLiveFile(
@@ -196,6 +260,17 @@ class LibraryScanner @Inject constructor(
         )
         restoredCount
     }
+
+    /** Everything needed to write one restored song, collected before the DB transaction. */
+    private data class PreparedSong(
+        val parsed: ParsedLocalSong,
+        val docFile: DocumentFile,
+        val title: String,
+        val artists: List<String>,
+        val duration: Int,
+        val lyrics: String?,
+        val now: LocalDateTime
+    )
 
     private fun collectFiles(dir: DocumentFile, depth: Int, out: MutableList<DocumentFile>) {
         if (depth > MAX_SCAN_DEPTH) return
@@ -255,6 +330,7 @@ class LibraryScanner @Inject constructor(
 
     internal companion object {
         private const val MAX_SCAN_DEPTH = 3
+        private const val EXISTING_LOOKUP_CHUNK = 500
 
         private val AUDIO_EXTENSIONS = setOf(
             "m4a", "webm", "opus", "ogg", "oga", "mp3", "mp4", "m4b", "aac", "flac", "wav", "mka"
