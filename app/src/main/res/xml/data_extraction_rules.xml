@@ -8,6 +8,10 @@
         <exclude
             domain="file"
             path="./exoplayer" />
+        <!-- DataStore holds the InnerTube login cookie; never copy it to backups/transfer -->
+        <exclude
+            domain="file"
+            path="./datastore" />
         <exclude
             domain="file"
             path="./download" />
@@ -19,6 +23,10 @@
         <exclude
             domain="file"
             path="./exoplayer" />
+        <!-- DataStore holds the InnerTube login cookie; never copy it to backups/transfer -->
+        <exclude
+            domain="file"
+            path="./datastore" />
         <exclude
             domain="file"
             path="./download" />
