@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     
     <!-- Local Storage Backup & Import Permissions -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -155,6 +156,11 @@
         <service
             android:name=".playback.RestoreService"
             android:foregroundServiceType="dataSync"
+            android:exported="false" />
+
+        <!-- Receives the PackageInstaller result for in-app updates -->
+        <receiver
+            android:name=".utils.UpdateInstallReceiver"
             android:exported="false" />
 
         <meta-data

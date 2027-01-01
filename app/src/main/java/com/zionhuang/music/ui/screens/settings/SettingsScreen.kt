@@ -1,11 +1,16 @@
 package com.zionhuang.music.ui.screens.settings
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -38,6 +44,7 @@ import com.zionhuang.music.ui.component.IconButton
 import com.zionhuang.music.ui.component.PreferenceEntry
 import com.zionhuang.music.ui.utils.backToMain
 import com.zionhuang.music.utils.Updater
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,6 +61,60 @@ fun SettingsScreen(
     var knownLatestVersion by remember(latestVersionName) { mutableStateOf(latestVersionName) }
     var checkingUpdate by remember { mutableStateOf(false) }
     var updateDialogVersion by remember { mutableStateOf<String?>(null) }
+    var updateInProgress by remember { mutableStateOf(false) }
+
+    /**
+     * In-app update: fetch the release, download the APK for this ABI, verify it is signed by
+     * the installed app's certificate, then hand it to the system PackageInstaller.
+     */
+    fun startUpdate() {
+        if (updateInProgress) return
+        updateDialogVersion = null
+        if (!Updater.canRequestPackageInstalls(context)) {
+            Toast.makeText(context, R.string.update_install_permission_needed, Toast.LENGTH_LONG).show()
+            runCatching {
+                context.startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${context.packageName}")
+                    )
+                )
+            }
+            return
+        }
+        updateInProgress = true
+        coroutineScope.launch {
+            try {
+                val release = Updater.getLatestRelease().getOrThrow()
+                if (!Updater.isNewerVersion(release.version, currentVersion)) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.up_to_date, currentVersion),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return@launch
+                }
+                val asset = Updater.selectApkAsset(release.assets)
+                    ?: error(context.getString(R.string.update_no_apk_for_device))
+                val apkFile = Updater.downloadUpdate(context, asset).getOrThrow()
+                if (!Updater.verifyUpdateSignature(context, apkFile)) {
+                    apkFile.delete()
+                    error(context.getString(R.string.update_signature_mismatch))
+                }
+                Updater.installUpdate(context, apkFile).getOrThrow()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(
+                    context,
+                    e.message ?: context.getString(R.string.update_check_failed),
+                    Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                updateInProgress = false
+            }
+        }
+    }
 
     Column(
         Modifier
@@ -163,7 +224,7 @@ fun SettingsScreen(
                     }
                 },
                 onClick = {
-                    uriHandler.openUri(Updater.RELEASES_URL)
+                    updateDialogVersion = knownLatestVersion
                 }
             )
         }
@@ -199,6 +260,11 @@ fun SettingsScreen(
                 )
             },
             confirmButton = {
+                TextButton(onClick = { startUpdate() }) {
+                    Text(stringResource(R.string.action_download_install))
+                }
+            },
+            dismissButton = {
                 TextButton(
                     onClick = {
                         uriHandler.openUri(Updater.RELEASES_URL)
@@ -207,12 +273,25 @@ fun SettingsScreen(
                 ) {
                     Text(stringResource(R.string.action_open_update))
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { updateDialogVersion = null }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
             }
+        )
+    }
+
+    if (updateInProgress) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(R.string.update_available_title)) },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.update_downloading))
+                }
+            },
+            confirmButton = {}
         )
     }
 }
