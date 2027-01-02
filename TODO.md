@@ -114,8 +114,15 @@ Working list from the code review of 2026-12-31. `[x]` = done on the `beta` bran
 - [x] **Liked-playlists NPE**: `YouTube.likedPlaylists()` forced `gridRenderer?.items!!`, throwing
       an NPE logged as "Unhandled exception" whenever YouTube's response has no playlist grid;
       now falls back to an empty list.
+- [x] **Release build guard fix** (after 42): `App.kt` / `LogBuffer.kt` read `BuildConfig.VERSION_NAME`
+      and `VERSION_CODE`, which `scripts/release.sh` rejects (inline compile-time constants can go
+      stale in incremental builds). Added `Updater.currentVersionCode(context)` next to
+      `currentVersion(context)` and switched the startup log and log export metadata to read both
+      from PackageManager.
 - [x] Version **0.6.1 (42)** with changelog `42.txt` (0.6.0 (35), 0.6.1 (37)/(38)/(39)/(40) were test builds;
-      41 was pushed to beta).
+      41 was pushed to beta). **Released as `v0.6.1`** (`7c267f99`) on 2027-01-02: `dev` and `beta` pushed,
+      GitHub release published with `InnerTune-0.6.1-arm64-v8a.apk` and `InnerTune-0.6.1-armeabi-v7a.apk`,
+      marked Latest.
 
 ## Next — P1
 - [ ] **Lint gate** in CI (`:app:lintDebug`) once the baseline is clean.
