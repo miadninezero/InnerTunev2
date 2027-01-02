@@ -80,7 +80,12 @@ Working list from the code review of 2026-12-31. `[x]` = done on the `beta` bran
 - [x] **Crash logging / diagnostics.** `App` installs an uncaught-exception handler that writes the
       stack trace to the live log; "Export logs" now also includes the on-disk live log (crash traces,
       MusicService player errors). This is how the slider crash was traced.
-- [x] Version **0.6.1 (37)** with changelog `37.txt` (the 0.6.0 (35) build was never released).
+- [x] **Logging upgrade.** `Timber` tree `LoggingTree` persists every log call (INFO+ in release,
+      VERBOSE+ in debug) to rotating files in `filesDir/logs` (`current.log` + `.1`/`.2`, 512 KB
+      each, kept across restarts/crashes); `reportException` and MusicService/playback logs now go
+      through Timber (single entry instead of logcat + manual file write); log export adds
+      app/device metadata and includes all rotated logs.
+- [x] Version **0.6.1 (38)** with changelog `38.txt` (0.6.0 (35) and 0.6.1 (37) were test builds).
 
 ## Next — P1
 - [ ] **Lint gate** in CI (`:app:lintDebug`) once the baseline is clean.

@@ -19,7 +19,7 @@ android {
         applicationId = "com.aistudio.innertune.vntqpk"
         minSdk = 24
         targetSdk = 36
-        versionCode = 37
+        versionCode = 38
         versionName = "0.6.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

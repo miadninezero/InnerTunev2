@@ -1,5 +1,6 @@
 - Fixed a crash when opening the player with the "Squiggly" slider style. The squiggly-slider library called a Material3 Slider API that Material3 1.5 removed ("NoSuchMethodError: Slider"); the squiggly slider is now built into the app on the Material3 1.5 SliderState API with the same look and drag animation, and the old library dependency is gone
-- Crash diagnostics: uncaught exceptions are now saved to the app log, and "Export logs" includes the on-disk live log (crash traces, player errors)
+- Logging upgraded: every app log now goes through a Timber tree into rotating on-disk logs (3 x 512 KB in app storage, kept across restarts/crashes), error report paths are logged too, and "Export logs" adds app/device info plus all rotated log files
+- Crash diagnostics: uncaught exceptions are saved to the same log, and "Export logs" includes the live log (crash traces, player errors)
 - Under the hood (toolchain upgrade): Kotlin 2.5.0, Android Gradle Plugin 9.5.3 with built-in Kotlin, Gradle 9.6, KSP 2.3.16
 - Media3/ExoPlayer 1.11.2; Jetpack Compose 1.13.1, Material3 1.5.0, Activity 1.13.1, Lifecycle 2.11.1, Navigation 2.10.2, DataStore 1.3.0
 - Room 2.8.5, Hilt 2.61, Ktor 3.6.3, Coil 2.7.0
