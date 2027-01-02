@@ -89,7 +89,12 @@ Working list from the code review of 2026-12-31. `[x]` = done on the `beta` bran
       instead of updating `SliderState.value`, so the custom slider must write
       `sliderState.value = it` itself; also keyed the state on `valueRange` (SliderState fixes its
       trackRange at creation) and shortened the drag-flatten animation to 150 ms.
-- [x] Version **0.6.1 (39)** with changelog `39.txt` (0.6.0 (35), 0.6.1 (37)/(38) were test builds).
+- [x] **Removed the dead frosted-blur setting.** Appearance → "Enable premium frosted blur"
+      and the "Frosted blur style" dropdown (Frosted / Liquid (iOS)) had no implementation
+      anywhere in the app — `premiumBlur`/`blurType` were only read by the settings UI itself and
+      no blur/`RenderEffect` existed. Removed the switch, the dropdown, `PremiumBlurKey`,
+      `BlurTypeKey`, the `BlurType` enum and the five strings.
+- [x] Version **0.6.1 (40)** with changelog `40.txt` (0.6.0 (35), 0.6.1 (37)/(38)/(39) were test builds).
 
 ## Next — P1
 - [ ] **Lint gate** in CI (`:app:lintDebug`) once the baseline is clean.

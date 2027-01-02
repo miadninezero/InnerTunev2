@@ -257,13 +257,6 @@
     <string name="small">Small</string>
     <string name="big">Big</string>
 
-    <string name="enable_premium_blur">Enable premium frosted blur</string>
-    <string name="enable_premium_blur_desc">Enable frosted glass blur on capable devices (may impact performance)</string>
-
-    <string name="blur_type">Frosted blur style</string>
-    <string name="blur_type_frosted">Frosted</string>
-    <string name="blur_type_liquid_ios">Liquid (iOS)</string>
-
     <string name="debug">Debug</string>
     <string name="export_logs">Export logs</string>
     <string name="export_logs_desc">Export recent app logs for debugging and sharing</string>

@@ -1,5 +1,6 @@
 - Fixed a crash when opening the player with the "Squiggly" slider style. The squiggly-slider library called a Material3 Slider API that Material3 1.5 removed ("NoSuchMethodError: Slider"); the squiggly slider is now built into the app on the Material3 1.5 SliderState API with the same look and drag animation, and the old library dependency is gone
 - Fixed squiggly slider dragging: the thumb and wave track now follow your finger in real time (Material3 1.5 does not update SliderState from its callback automatically), drag flatten animation is snappier, and the slider survives duration/value range changes (e.g. duration becoming known after playback starts)
+- Removed the non-functional "Enable premium frosted blur" switch and "Frosted blur style" option from Appearance - the setting had no implementation behind it and never blurred anything
 - Logging upgraded: every app log now goes through a Timber tree into rotating on-disk logs (3 x 512 KB in app storage, kept across restarts/crashes), error report paths are logged too, and "Export logs" adds app/device info plus all rotated log files
 - Crash diagnostics: uncaught exceptions are saved to the same log, and "Export logs" includes the live log (crash traces, player errors)
 - Under the hood (toolchain upgrade): Kotlin 2.5.0, Android Gradle Plugin 9.5.3 with built-in Kotlin, Gradle 9.6, KSP 2.3.16
