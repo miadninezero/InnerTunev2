@@ -1,0 +1,14 @@
+- Fixed "Source error" (2005) when playing a song whose audio was only partially cached (e.g. skipped midway earlier or cut off by cache eviction): the player kept the bare song id as the URI after a partial cache hit, so when the cached prefix ran out it tried to open the song id as a local file. Playback now only skips stream resolution when the whole track is cached, resolves lazily if the cache runs out mid-play, and the download resolver uses the same full-cache check
+- Fixed a null-pointer exception in the liked-playlists request when YouTube's response has no playlist grid; an empty list is returned instead
+- Fixed notification media controls (play / pause / next / previous) doing nothing: after the Media3 1.11 upgrade, controllers connecting to the playback session received no available player commands (1.11's default Callback.onConnect() returns an empty-command sentinel that only the library interprets, so reusing super.onConnect() dropped every command). Controllers now get the trust-aware default player commands again, so the notification buttons work
+- Fixed a crash when opening the player with the "Squiggly" slider style. The squiggly-slider library called a Material3 Slider API that Material3 1.5 removed ("NoSuchMethodError: Slider"); the squiggly slider is now built into the app on the Material3 1.5 SliderState API with the same look and drag animation, and the old library dependency is gone
+- Fixed squiggly slider dragging: the thumb and wave track now follow your finger in real time (Material3 1.5 does not update SliderState from its callback automatically), drag flatten animation is snappier, and the slider survives duration/value range changes (e.g. duration becoming known after playback starts)
+- Removed the non-functional "Enable premium frosted blur" switch and "Frosted blur style" option from Appearance - the setting had no implementation behind it and never blurred anything
+- Logging upgraded: every app log now goes through a Timber tree into rotating on-disk logs (3 x 512 KB in app storage, kept across restarts/crashes), error report paths are logged too, and "Export logs" adds app/device info plus all rotated log files
+- Crash diagnostics: uncaught exceptions are saved to the same log, and "Export logs" includes the live log (crash traces, player errors)
+- Under the hood (toolchain upgrade): Kotlin 2.5.0, Android Gradle Plugin 9.5.3 with built-in Kotlin, Gradle 9.6, KSP 2.3.16
+- Media3/ExoPlayer 1.11.2; Jetpack Compose 1.13.1, Material3 1.5.0, Activity 1.13.1, Lifecycle 2.11.1, Navigation 2.10.2, DataStore 1.3.0
+- Room 2.8.5, Hilt 2.61, Ktor 3.6.3, Coil 2.7.0
+- compileSdk 37 (Android 17), targetSdk 36 (Android 16)
+- Ported to the Ktor 3 content-encoding API and Material3 1.5 (replaced removed token objects with their literal values)
+- Version 0.6.1

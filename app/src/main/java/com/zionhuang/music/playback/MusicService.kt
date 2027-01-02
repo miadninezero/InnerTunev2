@@ -25,6 +25,7 @@ import androidx.media3.common.Player.STATE_IDLE
 import androidx.media3.common.Timeline
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
@@ -699,19 +700,26 @@ class MusicService : MediaLibraryService(),
                 CacheDataSource.Factory()
                     .setCache(playerCache)
                     .setUpstreamDataSourceFactory(
-                        DefaultDataSource.Factory(
-                            this,
-                            OkHttpDataSource.Factory(
-                                OkHttpClient.Builder()
-                                    .proxy(YouTube.proxy)
-                                    .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-                                    .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
-                                    .retryOnConnectionFailure(true)
-                                    .followRedirects(true)
-                                    .followSslRedirects(true)
-                                    .build()
+                        // Resolve lazily when the caches cannot serve the read (partially cached
+                        // track past its cached prefix, eviction mid-play, ...). Otherwise
+                        // DefaultDataSource treats the bare media id URI as a local file path.
+                        ResolvingDataSource.Factory(
+                            DefaultDataSource.Factory(
+                                this,
+                                OkHttpDataSource.Factory(
+                                    OkHttpClient.Builder()
+                                        .proxy(YouTube.proxy)
+                                        .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                                        .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                                        .retryOnConnectionFailure(true)
+                                        .followRedirects(true)
+                                        .followSslRedirects(true)
+                                        .build()
+                                )
                             )
-                        )
+                        ) { dataSpec ->
+                            if (dataSpec.uri.scheme == null) resolveStreamDataSpec(dataSpec) else dataSpec
+                        }
                     )
             )
             .setCacheWriteDataSinkFactory(null)
@@ -720,105 +728,113 @@ class MusicService : MediaLibraryService(),
     private fun createDataSourceFactory(): DataSource.Factory {
         return ResolvingDataSource.Factory(createCacheDataSource()) { dataSpec ->
             val mediaId = dataSpec.key ?: error("No media id")
-            val length = if (dataSpec.length >= 0) dataSpec.length else 1
 
-            if (downloadCache.isCached(mediaId, dataSpec.position, length) ||
-                playerCache.isCached(mediaId, dataSpec.position, length)
+            // Only skip URL resolution when the complete requested range is cached. A partially
+            // cached track must still resolve a stream URL: after the cached prefix is consumed
+            // CacheDataSource reads from its upstream, which cannot use the bare media id URI.
+            if (downloadCache.coversRequest(mediaId, dataSpec.position, dataSpec.length) ||
+                playerCache.coversRequest(mediaId, dataSpec.position, dataSpec.length)
             ) {
                 scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
                 return@Factory dataSpec
             }
 
-            // Use the user's restored file directly while the DownloadManager fills the cache.
-            RestoredLibrarySources.get(applicationContext, mediaId)?.let { uri ->
-                if (RestoredLibrarySources.isReadable(applicationContext, uri)) {
-                    scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
-                    return@Factory dataSpec.withUri(uri)
-                }
-                RestoredLibrarySources.remove(applicationContext, mediaId)
-            }
-
-            songUrlCache[mediaId]?.takeIf { it.second > System.currentTimeMillis() }?.let {
-                scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
-                return@Factory dataSpec.withUri(it.first.toUri())
-            }
-
-            // Check whether format exists so that users from older version can view format details
-            val playedFormat = runBlocking(Dispatchers.IO) { database.format(mediaId).first() }
-            val playerResponse = runBlocking(Dispatchers.IO) {
-                YouTube.player(mediaId)
-            }.getOrElse { throwable ->
-                Timber.e(throwable, "player() failed for $mediaId")
-                when (throwable) {
-                    is ConnectException, is UnknownHostException -> {
-                        throw PlaybackException(getString(R.string.error_no_internet), throwable, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
-                    }
-
-                    is SocketTimeoutException -> {
-                        throw PlaybackException(getString(R.string.error_timeout), throwable, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT)
-                    }
-
-                    else -> throw PlaybackException(getString(R.string.error_unknown), throwable, PlaybackException.ERROR_CODE_REMOTE_ERROR)
-                }
-            }
-            if (playerResponse.playabilityStatus.status != "OK") {
-                val reason = playerResponse.playabilityStatus.reason
-                val userMessage = com.zionhuang.music.utils.PlayabilityUtil.userMessageForReason(this, reason)
-                Timber.w("playabilityStatus not OK for $mediaId: reason=$reason")
-                throw PlaybackException(userMessage, null, PlaybackException.ERROR_CODE_REMOTE_ERROR)
-            }
-
-            // Log whether we got a Piped-sourced response (playerConfig will be null for Piped)
-            val isPipedSource = playerResponse.playerConfig == null && playerResponse.streamingData != null
-            if (isPipedSource) {
-                Timber.i("Using Piped API stream for $mediaId (${playerResponse.streamingData?.adaptiveFormats?.size ?: 0} formats)")
-            }
-
-            var format =
-                if (playedFormat != null) {
-                    playerResponse.streamingData?.adaptiveFormats?.find {
-                        // Use itag to identify previously played format
-                        it.itag == playedFormat.itag
-                    } ?: playerResponse.streamingData?.adaptiveFormats?.filter { it.isAudio }?.maxByOrNull { it.bitrate }
-                } else {
-                    playerResponse.streamingData?.adaptiveFormats
-                        ?.filter { it.isAudio }
-                        ?.maxByOrNull {
-                            it.bitrate * when (audioQuality) {
-                                AudioQuality.AUTO -> if (connectivityManager.isActiveNetworkMetered) -1 else 1
-                                AudioQuality.HIGH -> 1
-                                AudioQuality.LOW -> -1
-                            } + (if (it.mimeType.startsWith("audio/webm")) 10240 else 0) // prefer opus stream
-                        }
-                } ?: playerResponse.streamingData?.formats?.firstOrNull()
-                  ?: throw PlaybackException(getString(R.string.error_no_stream), null, ERROR_CODE_NO_STREAM)
-
-            val formatUrl = format.url
-            if (formatUrl.isNullOrEmpty()) {
-                throw PlaybackException(getString(R.string.error_no_stream), null, ERROR_CODE_NO_STREAM)
-            }
-
-            database.query {
-                upsert(
-                    FormatEntity(
-                        id = mediaId,
-                        itag = format.itag,
-                        mimeType = format.mimeType.split(";")[0],
-                        codecs = format.mimeType.split("codecs=").getOrNull(1)?.removeSurrounding("\"") ?: "opus",
-                        bitrate = format.bitrate,
-                        sampleRate = format.audioSampleRate,
-                        contentLength = format.contentLength ?: 0L,
-                        loudnessDb = playerResponse.playerConfig?.audioConfig?.loudnessDb
-                    )
-                )
-            }
-            scope.launch(Dispatchers.IO) { recoverSong(mediaId, playerResponse) }
-
-            val expiresInSeconds: Long = playerResponse.streamingData?.expiresInSeconds?.toLong() ?: 21600L
-            val safeExpiresAt: Long = System.currentTimeMillis() + (expiresInSeconds * 1000L) - 60_000L
-            songUrlCache[mediaId] = formatUrl to safeExpiresAt
-            dataSpec.withUri(formatUrl.toUri())
+            resolveStreamDataSpec(dataSpec)
         }
+    }
+
+    private fun resolveStreamDataSpec(dataSpec: DataSpec): DataSpec {
+        val mediaId = dataSpec.key ?: error("No media id")
+
+        // Use the user's restored file directly while the DownloadManager fills the cache.
+        RestoredLibrarySources.get(applicationContext, mediaId)?.let { uri ->
+            if (RestoredLibrarySources.isReadable(applicationContext, uri)) {
+                scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
+                return dataSpec.withUri(uri)
+            }
+            RestoredLibrarySources.remove(applicationContext, mediaId)
+        }
+
+        songUrlCache[mediaId]?.takeIf { it.second > System.currentTimeMillis() }?.let {
+            scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
+            return dataSpec.withUri(it.first.toUri())
+        }
+
+        // Check whether format exists so that users from older version can view format details
+        val playedFormat = runBlocking(Dispatchers.IO) { database.format(mediaId).first() }
+        val playerResponse = runBlocking(Dispatchers.IO) {
+            YouTube.player(mediaId)
+        }.getOrElse { throwable ->
+            Timber.e(throwable, "player() failed for $mediaId")
+            when (throwable) {
+                is ConnectException, is UnknownHostException -> {
+                    throw PlaybackException(getString(R.string.error_no_internet), throwable, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+                }
+
+                is SocketTimeoutException -> {
+                    throw PlaybackException(getString(R.string.error_timeout), throwable, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT)
+                }
+
+                else -> throw PlaybackException(getString(R.string.error_unknown), throwable, PlaybackException.ERROR_CODE_REMOTE_ERROR)
+            }
+        }
+        if (playerResponse.playabilityStatus.status != "OK") {
+            val reason = playerResponse.playabilityStatus.reason
+            val userMessage = com.zionhuang.music.utils.PlayabilityUtil.userMessageForReason(this, reason)
+            Timber.w("playabilityStatus not OK for $mediaId: reason=$reason")
+            throw PlaybackException(userMessage, null, PlaybackException.ERROR_CODE_REMOTE_ERROR)
+        }
+
+        // Log whether we got a Piped-sourced response (playerConfig will be null for Piped)
+        val isPipedSource = playerResponse.playerConfig == null && playerResponse.streamingData != null
+        if (isPipedSource) {
+            Timber.i("Using Piped API stream for $mediaId (${playerResponse.streamingData?.adaptiveFormats?.size ?: 0} formats)")
+        }
+
+        val format =
+            if (playedFormat != null) {
+                playerResponse.streamingData?.adaptiveFormats?.find {
+                    // Use itag to identify previously played format
+                    it.itag == playedFormat.itag
+                } ?: playerResponse.streamingData?.adaptiveFormats?.filter { it.isAudio }?.maxByOrNull { it.bitrate }
+            } else {
+                playerResponse.streamingData?.adaptiveFormats
+                    ?.filter { it.isAudio }
+                    ?.maxByOrNull {
+                        it.bitrate * when (audioQuality) {
+                            AudioQuality.AUTO -> if (connectivityManager.isActiveNetworkMetered) -1 else 1
+                            AudioQuality.HIGH -> 1
+                            AudioQuality.LOW -> -1
+                        } + (if (it.mimeType.startsWith("audio/webm")) 10240 else 0) // prefer opus stream
+                    }
+            } ?: playerResponse.streamingData?.formats?.firstOrNull()
+              ?: throw PlaybackException(getString(R.string.error_no_stream), null, ERROR_CODE_NO_STREAM)
+
+        val formatUrl = format.url
+        if (formatUrl.isNullOrEmpty()) {
+            throw PlaybackException(getString(R.string.error_no_stream), null, ERROR_CODE_NO_STREAM)
+        }
+
+        database.query {
+            upsert(
+                FormatEntity(
+                    id = mediaId,
+                    itag = format.itag,
+                    mimeType = format.mimeType.split(";")[0],
+                    codecs = format.mimeType.split("codecs=").getOrNull(1)?.removeSurrounding("\"") ?: "opus",
+                    bitrate = format.bitrate,
+                    sampleRate = format.audioSampleRate,
+                    contentLength = format.contentLength ?: 0L,
+                    loudnessDb = playerResponse.playerConfig?.audioConfig?.loudnessDb
+                )
+            )
+        }
+        scope.launch(Dispatchers.IO) { recoverSong(mediaId, playerResponse) }
+
+        val expiresInSeconds: Long = playerResponse.streamingData?.expiresInSeconds?.toLong() ?: 21600L
+        val safeExpiresAt: Long = System.currentTimeMillis() + (expiresInSeconds * 1000L) - 60_000L
+        songUrlCache[mediaId] = formatUrl to safeExpiresAt
+        return dataSpec.withUri(formatUrl.toUri())
     }
 
     private fun createMediaSourceFactory() =

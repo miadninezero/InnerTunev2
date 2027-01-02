@@ -101,7 +101,21 @@ Working list from the code review of 2026-12-31. `[x]` = done on the `beta` bran
       no play/pause/next commands and notification button taps were rejected. `onConnect` now builds
       `ConnectionResult.AcceptedResultBuilder(session, controller)` (trust-aware defaults: trusted
       controllers get `DEFAULT_PLAYER_COMMANDS`, untrusted read-only) and adds the custom commands.
-- [x] Version **0.6.1 (41)** with changelog `41.txt` (0.6.0 (35), 0.6.1 (37)/(38)/(39)/(40) were test builds).
+- [x] **Partial-cache playback fix** (0.6.1 (42)): the data-source resolver treated a song as cached
+      when `isCached(key, position, 1)` was true - i.e. as soon as any cached bytes covered the
+      request start (partially played/preloaded track, interrupted download, evicted tail). It then
+      returned the unresolved DataSpec whose URI is the bare video id. Once the cached prefix ran
+      out, CacheDataSource opened its upstream with that id; DefaultDataSource saw a scheme-less URI
+      and tried to open it as a local file (`FileNotFoundException: <videoId>` ->
+      `ERROR_CODE_IO_FILE_NOT_FOUND` / 2005). The resolver now only skips resolution when the whole
+      requested range is cached (`StreamCacheExt.coversRequest`, using cached content length when
+      the request is open-ended), the cache's upstream resolves a bare id lazily if a cache miss
+      happens mid-play, and DownloadUtil's resolver uses the same full-cache check.
+- [x] **Liked-playlists NPE**: `YouTube.likedPlaylists()` forced `gridRenderer?.items!!`, throwing
+      an NPE logged as "Unhandled exception" whenever YouTube's response has no playlist grid;
+      now falls back to an empty list.
+- [x] Version **0.6.1 (42)** with changelog `42.txt` (0.6.0 (35), 0.6.1 (37)/(38)/(39)/(40) were test builds;
+      41 was pushed to beta).
 
 ## Next — P1
 - [ ] **Lint gate** in CI (`:app:lintDebug`) once the baseline is clean.

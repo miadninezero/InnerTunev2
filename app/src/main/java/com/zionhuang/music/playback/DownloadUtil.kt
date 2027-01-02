@@ -67,9 +67,10 @@ class DownloadUtil @Inject constructor(
             )
     ) { dataSpec ->
         val mediaId = dataSpec.key ?: error("No media id")
-        val length = if (dataSpec.length >= 0) dataSpec.length else 1
 
-        if (playerCache.isCached(mediaId, dataSpec.position, length)) {
+        // Same caveat as playback: only keep the bare media id URI when the whole requested
+        // range is cached; a partial cache hit must still resolve a real stream URL.
+        if (playerCache.coversRequest(mediaId, dataSpec.position, dataSpec.length)) {
             return@Factory dataSpec
         }
 
