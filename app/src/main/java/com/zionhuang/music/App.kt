@@ -43,6 +43,7 @@ class App : Application(), ImageLoaderFactory {
     @OptIn(DelicateCoroutinesApi::class)
     override fun onCreate() {
         super.onCreate()
+        installCrashHandler()
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }
@@ -109,6 +110,26 @@ class App : Application(), ImageLoaderFactory {
                 .collect { cookie ->
                     YouTube.cookie = cookie?.takeIf { it.isNotBlank() }
                 }
+        }
+    }
+
+    /**
+     * Persist uncaught exceptions to the live log file so they can be exported from
+     * Settings → Appearance → Export logs after the process restarts.
+     */
+    private fun installCrashHandler() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                com.zionhuang.music.utils.LogBuffer.appendToLiveFile(
+                    this,
+                    "Crash",
+                    "E",
+                    "Uncaught exception in thread ${thread.name}",
+                    throwable
+                )
+            }
+            previous?.uncaughtException(thread, throwable)
         }
     }
 

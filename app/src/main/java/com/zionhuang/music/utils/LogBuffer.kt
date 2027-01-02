@@ -77,6 +77,17 @@ object LogBuffer {
                 pw.println("InnerTune Log export - ${Date()}")
                 pw.println()
                 buffer.forEach { pw.println(it) }
+                // Include the on-disk live log (MusicService / LibraryScanner / crash entries),
+                // which survives a process crash and captures errors logged via appendToLiveFile.
+                val live = File(dir, LIVE_LOG_FILE_NAME)
+                if (live.exists()) {
+                    val text = runCatching { live.readText() }.getOrNull().orEmpty()
+                    if (text.isNotBlank()) {
+                        pw.println()
+                        pw.println("----- live log -----")
+                        pw.println(if (text.length > 200_000) text.takeLast(200_000) else text)
+                    }
+                }
             }
         }
         return file
