@@ -85,7 +85,7 @@ import com.zionhuang.music.utils.rememberEnumPreference
 import com.zionhuang.music.utils.rememberPreference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import me.saket.squiggles.SquigglySlider
+import com.zionhuang.music.ui.component.SquigglySlider
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

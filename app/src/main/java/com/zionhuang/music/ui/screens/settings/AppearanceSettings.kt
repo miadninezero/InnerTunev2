@@ -63,7 +63,7 @@ import com.zionhuang.music.ui.component.SwitchPreference
 import com.zionhuang.music.ui.utils.backToMain
 import com.zionhuang.music.utils.rememberEnumPreference
 import com.zionhuang.music.utils.rememberPreference
-import me.saket.squiggles.SquigglySlider
+import com.zionhuang.music.ui.component.SquigglySlider
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

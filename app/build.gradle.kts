@@ -19,8 +19,8 @@ android {
         applicationId = "com.aistudio.innertune.vntqpk"
         minSdk = 24
         targetSdk = 36
-        versionCode = 35
-        versionName = "0.6.0"
+        versionCode = 37
+        versionName = "0.6.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -154,7 +154,6 @@ dependencies {
     implementation(libs.material3)
     implementation(libs.palette)
     implementation(projects.materialColorUtilities)
-    implementation(libs.squigglyslider)
 
     implementation(libs.coil)
     // Serialization for kotlinx
