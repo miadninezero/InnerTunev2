@@ -52,13 +52,28 @@ Working list from the code review of 2026-12-31. `[x]` = done on the `beta` bran
       offers "Download & install" with "Open release" as fallback.
 - [x] Version bumped to 0.5.18 (34) with changelog `34.txt`.
 
-## Next — P1
+## Beta 0.6.0 — toolchain upgrade (this branch)
 
-- [ ] **Toolchain upgrade (remaining)** (as of Dec 2026): Kotlin 2.0.10 → 2.5.x, AGP 8.6 /
-      Gradle 8.7 → 9.5.x, Compose 1.6.8 → 1.13.x, Material3 1.3.0-rc01 → 1.5.x,
-      Room 2.6.1 → 2.8.x, Ktor 2.3.12 → 3.6.x, targetSdk 35 → 36 (Play requires 36+ since
-      2026-08-31; Android 17 = 37). Media3 1.10.1 is done; Media3 1.11.x needs Kotlin 2.2+
-      because it pulls kotlin-stdlib 2.2.10.
+- [x] **Toolchain upgraded.** Kotlin 2.0.10 → 2.5.0, AGP 8.6.0 → 9.5.3 with built-in Kotlin (the
+      `kotlin-android` plugin, `kotlinOptions` and `android.enableJetifier` are gone; `kotlin-jvm`
+      modules still use KGP), Gradle 8.7 → 9.6, KSP 2.0.10-1.0.24 → 2.3.16, Compose 1.6.8 →
+      1.13.1, Material3 1.3.0-rc01 → 1.5.0, Room 2.6.1 → 2.8.5, Hilt 2.51.1 → 2.61, Ktor
+      2.3.12 → 3.6.3, Media3 1.10.1 → 1.11.2, targetSdk 35 → 36, compileSdk 36 → 37.2
+      (AndroidX 2026 releases require API 37.1+; AGP 9.5 supports up to API 37).
+      Libraries bumped: Activity 1.13.1, Lifecycle 2.11.1, Navigation 2.10.2, DataStore 1.3.0,
+      Hilt Navigation 1.4.0, Coil 2.7.0, Reorderable 2.5.1, Shimmer 1.5.0, Palette 1.1.0,
+      DocumentFile 1.1.0, Concurrent Futures 1.3.0, Annotation 1.11.0, Desugar JDK Libs 2.1.5,
+      Robolectric 4.19, AndroidX Test 1.7.0/1.3.0, coroutines 1.11.0, kotlinx-serialization 1.11.0.
+- [x] **Ktor 3 + Material3 1.5 source fixes.** `BrotliEncoder` ported to
+      `io.ktor.util.ContentEncoder` / `ContentEncodingConfig.customEncoder`; `IconButtonTokens`
+      and `MotionTokens` (removed from Material3's public API) replaced with their literal values
+      (40dp icon button state layer, 300ms + cubic-bezier(0.4, 0, 0.2, 1)).
+- [x] **Hilt 2.61 metadata workaround.** Kotlin 2.5 emits metadata 2.5.0 but Hilt's javac
+      processor bundles `kotlin-metadata-jvm` 2.3.21 (max 2.4.0); `hiltAnnotationProcessor*`
+      classpaths force `kotlin-metadata-jvm:2.5.0`.
+- [x] Version bumped to 0.6.0 (35) with changelog `35.txt`.
+
+## Next — P1
 - [ ] **Lint gate** in CI (`:app:lintDebug`) once the baseline is clean.
 - [ ] **Tag-driven release workflow** (build/sign/publish from GitHub Actions). Requires release
       keystore secrets; `scripts/release.sh` currently hardcodes `/workspace/tools/...`.
@@ -71,4 +86,4 @@ Working list from the code review of 2026-12-31. `[x]` = done on the `beta` bran
       files (Items.kt 960, MusicService.kt 945, LocalPlaylistScreen.kt 914, DatabaseDao.kt 870,
       MainActivity.kt 818).
 - [ ] **Piped fallback is dead** (`YouTube.pipedInstances` is never set) — remove or wire up.
-- [ ] **Build docs**: add a short "Building" section (JDK 21, Android SDK 35, `./gradlew`).
+- [ ] **Build docs**: add a short "Building" section (JDK 21, Android SDK 37.2, `./gradlew`).
