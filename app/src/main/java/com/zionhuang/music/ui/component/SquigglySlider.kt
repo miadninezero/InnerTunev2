@@ -2,12 +2,10 @@ package com.zionhuang.music.ui.component
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
@@ -34,6 +32,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,45 +83,55 @@ fun SquigglySlider(
     squigglesAnimator: SquigglesAnimator = SquigglySlider.rememberSquigglesAnimator(),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
-    val sliderState = rememberSliderState(value, 0, valueRange)
-    // rememberSliderState() only takes the initial value; keep the state in sync with the caller
-    // (e.g. playback position) unless the user is currently dragging the thumb.
-    SideEffect {
-        if (!sliderState.isDragging && sliderState.value != value) {
-            sliderState.value = value
+    // SliderState fixes its trackRange at creation, so recreate it when the range changes
+    // (e.g. duration is initially unknown and becomes known later).
+    key(valueRange.start, valueRange.endInclusive) {
+        val sliderState = rememberSliderState(value, 0, valueRange)
+        // rememberSliderState() only takes the initial value; keep the state in sync with the caller
+        // (e.g. playback position) unless the user is currently dragging the thumb.
+        SideEffect {
+            if (!sliderState.isDragging && sliderState.value != value) {
+                sliderState.value = value
+            }
         }
-    }
 
-    Slider(
-        state = sliderState,
-        onValueChange = onValueChange,
-        modifier = modifier,
-        enabled = enabled,
-        onValueChangeFinished = onValueChangeFinished,
-        colors = colors,
-        interactionSource = interactionSource,
-        thumb = {
-            SquigglySlider.Thumb(
-                interactionSource = interactionSource,
-                colors = colors,
-                enabled = enabled,
-                thumbSize = DpSize(
-                    width = squigglesSpec.strokeWidth.coerceAtLeast(4.dp),
-                    height = (squigglesSpec.strokeWidth * 4).coerceAtLeast(16.dp),
-                ),
-            )
-        },
-        track = { state ->
-            SquigglySlider.Track(
-                interactionSource = interactionSource,
-                colors = colors,
-                enabled = enabled,
-                sliderState = state,
-                squigglesSpec = squigglesSpec,
-                squigglesAnimator = squigglesAnimator,
-            )
-        },
-    )
+        Slider(
+            state = sliderState,
+            onValueChange = { newValue ->
+                // Material3 1.5's Slider does not update SliderState.value itself when
+                // onValueChange is provided (dispatchRawDeltaInternal calls the callback
+                // instead), so write the state here or the thumb/track freeze until release.
+                sliderState.value = newValue
+                onValueChange(newValue)
+            },
+            modifier = modifier,
+            enabled = enabled,
+            onValueChangeFinished = onValueChangeFinished,
+            colors = colors,
+            interactionSource = interactionSource,
+            thumb = {
+                SquigglySlider.Thumb(
+                    interactionSource = interactionSource,
+                    colors = colors,
+                    enabled = enabled,
+                    thumbSize = DpSize(
+                        width = squigglesSpec.strokeWidth.coerceAtLeast(4.dp),
+                        height = (squigglesSpec.strokeWidth * 4).coerceAtLeast(16.dp),
+                    ),
+                )
+            },
+            track = { state ->
+                SquigglySlider.Track(
+                    interactionSource = interactionSource,
+                    colors = colors,
+                    enabled = enabled,
+                    sliderState = state,
+                    squigglesSpec = squigglesSpec,
+                    squigglesAnimator = squigglesAnimator,
+                )
+            },
+        )
+    }
 }
 
 object SquigglySlider {
@@ -188,7 +197,7 @@ object SquigglySlider {
         val isDragged by interactionSource.collectIsDraggedAsState()
         val animatedAmplitude by animateDpAsState(
             targetValue = if (isDragged) 0.dp else squigglesSpec.amplitude,
-            animationSpec = spring(stiffness = Spring.StiffnessLow),
+            animationSpec = tween(durationMillis = 150),
             label = "Squiggles amplitude",
         )
 

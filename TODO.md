@@ -85,7 +85,11 @@ Working list from the code review of 2026-12-31. `[x]` = done on the `beta` bran
       each, kept across restarts/crashes); `reportException` and MusicService/playback logs now go
       through Timber (single entry instead of logcat + manual file write); log export adds
       app/device metadata and includes all rotated logs.
-- [x] Version **0.6.1 (38)** with changelog `38.txt` (0.6.0 (35) and 0.6.1 (37) were test builds).
+- [x] **Squiggly slider drag fix** (0.6.1 (39)): Material3 1.5 `Slider` calls `onValueChange`
+      instead of updating `SliderState.value`, so the custom slider must write
+      `sliderState.value = it` itself; also keyed the state on `valueRange` (SliderState fixes its
+      trackRange at creation) and shortened the drag-flatten animation to 150 ms.
+- [x] Version **0.6.1 (39)** with changelog `39.txt` (0.6.0 (35), 0.6.1 (37)/(38) were test builds).
 
 ## Next — P1
 - [ ] **Lint gate** in CI (`:app:lintDebug`) once the baseline is clean.
