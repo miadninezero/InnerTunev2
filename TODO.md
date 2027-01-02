@@ -94,7 +94,14 @@ Working list from the code review of 2026-12-31. `[x]` = done on the `beta` bran
       anywhere in the app — `premiumBlur`/`blurType` were only read by the settings UI itself and
       no blur/`RenderEffect` existed. Removed the switch, the dropdown, `PremiumBlurKey`,
       `BlurTypeKey`, the `BlurType` enum and the five strings.
-- [x] Version **0.6.1 (40)** with changelog `40.txt` (0.6.0 (35), 0.6.1 (37)/(38)/(39) were test builds).
+- [x] **Notification controls fix** (0.6.1 (41)): Media3 1.11's default `MediaSession.Callback.onConnect`
+      returns an empty-command sentinel (`sessionExtras[BUNDLE_KEY_NOT_IMPLEMENTED]=true`) that only
+      the library interprets before deferring to `onConnectAsync`; the callback reused
+      `super.onConnect()`'s empty `availablePlayerCommands`, so the media notification controller had
+      no play/pause/next commands and notification button taps were rejected. `onConnect` now builds
+      `ConnectionResult.AcceptedResultBuilder(session, controller)` (trust-aware defaults: trusted
+      controllers get `DEFAULT_PLAYER_COMMANDS`, untrusted read-only) and adds the custom commands.
+- [x] Version **0.6.1 (41)** with changelog `41.txt` (0.6.0 (35), 0.6.1 (37)/(38)/(39)/(40) were test builds).
 
 ## Next — P1
 - [ ] **Lint gate** in CI (`:app:lintDebug`) once the baseline is clean.

@@ -48,7 +48,13 @@ class MediaLibrarySessionCallback @Inject constructor(
     var toggleLibrary: () -> Unit = {}
 
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-        val connectionResult = super.onConnect(session, controller)
+        // Media3 1.11 changed the default Callback.onConnect() to return an empty-command sentinel
+        // that only the library interprets (it then defers to onConnectAsync). Reusing the result
+        // of super.onConnect() therefore left every controller - including the media notification
+        // controller - without available player commands, so the notification's play/pause/next
+        // buttons were rejected. Build the trust-aware default result for this controller instead.
+        val connectionResult =
+            MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller).build()
         return MediaSession.ConnectionResult.accept(
             connectionResult.availableSessionCommands.buildUpon()
                 .add(MediaSessionConstants.CommandToggleLibrary)
