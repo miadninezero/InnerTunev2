@@ -71,7 +71,16 @@ Working list from the code review of 2026-12-31. `[x]` = done on the `beta` bran
 - [x] **Hilt 2.61 metadata workaround.** Kotlin 2.5 emits metadata 2.5.0 but Hilt's javac
       processor bundles `kotlin-metadata-jvm` 2.3.21 (max 2.4.0); `hiltAnnotationProcessor*`
       classpaths force `kotlin-metadata-jvm:2.5.0`.
-- [x] Version bumped to 0.6.0 (35) with changelog `35.txt`.
+- [x] Version bumped to 0.6.0 (35) with changelog `35.txt` (never released — superseded by 0.6.1 below).
+- [x] **Squiggly slider ported to Material3 1.5.** `me.saket.squigglyslider:squigglyslider:1.0.0` (last
+      release) called Material3 1.3's removed `Slider(value, …, thumb, track)` overload, so opening the
+      player with the Squiggly slider style crashed with `NoSuchMethodError`. Replaced the dependency
+      with an in-app `ui/component/SquigglySlider.kt` on the Material3 1.5 `SliderState` API (same
+      thumb/track drawing and drag animation); dependency removed.
+- [x] **Crash logging / diagnostics.** `App` installs an uncaught-exception handler that writes the
+      stack trace to the live log; "Export logs" now also includes the on-disk live log (crash traces,
+      MusicService player errors). This is how the slider crash was traced.
+- [x] Version **0.6.1 (37)** with changelog `37.txt` (the 0.6.0 (35) build was never released).
 
 ## Next — P1
 - [ ] **Lint gate** in CI (`:app:lintDebug`) once the baseline is clean.
