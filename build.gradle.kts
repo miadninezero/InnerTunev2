@@ -12,7 +12,9 @@ buildscript {
     }
     dependencies {
         classpath(libs.gradle)
-        classpath(kotlin("gradle-plugin", libs.versions.kotlin.get()))
+        // AGP 9 has built-in Kotlin; these pin the Kotlin Gradle plugin and KSP above AGP's defaults.
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:${libs.versions.kotlin.get()}")
+        classpath("com.google.devtools.ksp:symbol-processing-gradle-plugin:${libs.versions.ksp.get()}")
     }
 }
 
@@ -22,13 +24,13 @@ tasks.register<Delete>("Clean") {
 
 subprojects {
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-        kotlinOptions {
-            if (project.findProperty("enableComposeCompilerReports") == "true") {
-                arrayOf("reports", "metrics").forEach {
-                    freeCompilerArgs = freeCompilerArgs + listOf(
-                        "-P", "plugin:androidx.compose.compiler.plugins.kotlin:${it}Destination=${project.buildDir.absolutePath}/compose_metrics"
-                    )
-                }
+        if (project.findProperty("enableComposeCompilerReports") == "true") {
+            compilerOptions {
+                val metricsDir = project.layout.buildDirectory.dir("compose_metrics").get().asFile.absolutePath
+                freeCompilerArgs.addAll(
+                    "-P", "plugin:androidx.compose.compiler.plugins.kotlin:reportsDestination=$metricsDir",
+                    "-P", "plugin:androidx.compose.compiler.plugins.kotlin:metricsDestination=$metricsDir"
+                )
             }
         }
     }
