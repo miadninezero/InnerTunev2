@@ -1,5 +1,7 @@
 package com.zionhuang.music.utils
 
+import timber.log.Timber
+
 fun reportException(throwable: Throwable) {
-    throwable.printStackTrace()
+    Timber.e(throwable, "Unhandled exception")
 }

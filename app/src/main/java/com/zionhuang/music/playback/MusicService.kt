@@ -50,6 +50,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import com.zionhuang.innertube.YouTube
+import timber.log.Timber
 import com.zionhuang.innertube.models.SongItem
 import com.zionhuang.innertube.models.WatchEndpoint
 import com.zionhuang.innertube.models.response.PlayerResponse
@@ -463,6 +464,7 @@ class MusicService : MediaLibraryService(),
         if (!scope.isActive) {
             scope = CoroutineScope(Dispatchers.Main) + Job()
         }
+        Timber.i("playQueue: ${queue.javaClass.simpleName}, preload=${queue.preloadItem?.title}")
         currentQueue = queue
         queueTitle = null
         player.shuffleModeEnabled = false
@@ -624,14 +626,7 @@ class MusicService : MediaLibraryService(),
         val currentPos = player.currentPosition
         val currentIdx = player.currentMediaItemIndex
 
-        android.util.Log.e("MusicService", "Player error code=${error.errorCode}, message=${error.message}, pos=$currentPos, id=$currentId", error)
-        com.zionhuang.music.utils.LogBuffer.appendToLiveFile(
-            this,
-            "MusicService",
-            "E",
-            "Player error code=${error.errorCode}, message=${error.message}, pos=$currentPos, id=$currentId",
-            error
-        )
+        Timber.e(error, "Player error code=${error.errorCode}, message=${error.message}, pos=$currentPos, id=$currentId")
 
         // On any player error, invalidate cached stream URL and database format for this mediaId
         // so that retries or future requests fetch a fresh, non-expired URL from YouTube/Piped
@@ -653,13 +648,7 @@ class MusicService : MediaLibraryService(),
 
         if (canRetry) {
             val attempt = streamRetryPolicy.attempts
-            android.util.Log.i("MusicService", "Attempting automatic stream recovery for $currentId (attempt $attempt) at $currentPos ms")
-            com.zionhuang.music.utils.LogBuffer.appendToLiveFile(
-                this,
-                "MusicService",
-                "I",
-                "Attempting automatic stream recovery for $currentId (attempt $attempt) at $currentPos ms"
-            )
+            Timber.i("Attempting automatic stream recovery for $currentId (attempt $attempt) at $currentPos ms")
             retryJob?.cancel()
             retryJob = scope.launch(Dispatchers.Main) {
                 delay(300L * attempt)
@@ -759,8 +748,7 @@ class MusicService : MediaLibraryService(),
             val playerResponse = runBlocking(Dispatchers.IO) {
                 YouTube.player(mediaId)
             }.getOrElse { throwable ->
-                android.util.Log.e("MusicService", "player() failed for $mediaId", throwable)
-                com.zionhuang.music.utils.LogBuffer.appendToLiveFile(this, "MusicService", "E", "player() failed for $mediaId: ${throwable.message}", throwable)
+                Timber.e(throwable, "player() failed for $mediaId")
                 when (throwable) {
                     is ConnectException, is UnknownHostException -> {
                         throw PlaybackException(getString(R.string.error_no_internet), throwable, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
@@ -776,15 +764,14 @@ class MusicService : MediaLibraryService(),
             if (playerResponse.playabilityStatus.status != "OK") {
                 val reason = playerResponse.playabilityStatus.reason
                 val userMessage = com.zionhuang.music.utils.PlayabilityUtil.userMessageForReason(this, reason)
-                com.zionhuang.music.utils.LogBuffer.appendToLiveFile(this, "MusicService", "W", "playabilityStatus not OK for $mediaId: reason=$reason")
+                Timber.w("playabilityStatus not OK for $mediaId: reason=$reason")
                 throw PlaybackException(userMessage, null, PlaybackException.ERROR_CODE_REMOTE_ERROR)
             }
 
             // Log whether we got a Piped-sourced response (playerConfig will be null for Piped)
             val isPipedSource = playerResponse.playerConfig == null && playerResponse.streamingData != null
             if (isPipedSource) {
-                android.util.Log.i("MusicService", "Using Piped API stream for $mediaId (${playerResponse.streamingData?.adaptiveFormats?.size ?: 0} formats)")
-                com.zionhuang.music.utils.LogBuffer.appendToLiveFile(this, "MusicService", "I", "Using Piped API stream for $mediaId")
+                Timber.i("Using Piped API stream for $mediaId (${playerResponse.streamingData?.adaptiveFormats?.size ?: 0} formats)")
             }
 
             var format =

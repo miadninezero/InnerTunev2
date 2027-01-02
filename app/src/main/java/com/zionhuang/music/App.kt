@@ -2,6 +2,7 @@ package com.zionhuang.music
 
 import android.app.Application
 import android.os.Build
+import android.util.Log
 import android.widget.Toast
 import android.widget.Toast.LENGTH_SHORT
 import androidx.datastore.preferences.core.edit
@@ -25,6 +26,7 @@ import com.zionhuang.music.constants.UseLoginForBrowse
 import com.zionhuang.music.constants.VisitorDataKey
 import com.zionhuang.music.extensions.toEnum
 import com.zionhuang.music.extensions.toInetSocketAddress
+import com.zionhuang.music.utils.LoggingTree
 import com.zionhuang.music.utils.dataStore
 import com.zionhuang.music.utils.get
 import com.zionhuang.music.utils.reportException
@@ -44,9 +46,13 @@ class App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         installCrashHandler()
-        if (BuildConfig.DEBUG) {
-            Timber.plant(Timber.DebugTree())
-        }
+        // All Timber calls are persisted to rotating files in filesDir/logs (release: INFO+).
+        Timber.plant(LoggingTree(this, if (BuildConfig.DEBUG) Log.VERBOSE else Log.INFO))
+        Timber.i(
+            "InnerTune ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) starting — " +
+                "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), " +
+                "${Build.MANUFACTURER} ${Build.MODEL}"
+        )
 
         val locale = Locale.getDefault()
         val languageTag = locale.toLanguageTag().replace("-Hant", "") // replace zh-Hant-* to zh-*
