@@ -27,6 +27,7 @@ import com.zionhuang.music.constants.VisitorDataKey
 import com.zionhuang.music.extensions.toEnum
 import com.zionhuang.music.extensions.toInetSocketAddress
 import com.zionhuang.music.utils.LoggingTree
+import com.zionhuang.music.utils.Updater
 import com.zionhuang.music.utils.dataStore
 import com.zionhuang.music.utils.get
 import com.zionhuang.music.utils.reportException
@@ -49,7 +50,7 @@ class App : Application(), ImageLoaderFactory {
         // All Timber calls are persisted to rotating files in filesDir/logs (release: INFO+).
         Timber.plant(LoggingTree(this, if (BuildConfig.DEBUG) Log.VERBOSE else Log.INFO))
         Timber.i(
-            "InnerTune ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) starting — " +
+            "InnerTune ${Updater.currentVersion(this)} (${Updater.currentVersionCode(this)}) starting — " +
                 "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), " +
                 "${Build.MANUFACTURER} ${Build.MODEL}"
         )

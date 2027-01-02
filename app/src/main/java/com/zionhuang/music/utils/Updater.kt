@@ -76,6 +76,14 @@ object Updater {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull()?.takeIf { it.isNotBlank() } ?: "unknown"
 
+    /** Version code of the installed package, read from PackageManager (see [currentVersion]). */
+    @Suppress("DEPRECATION")
+    fun currentVersionCode(context: Context): Long =
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
+        }.getOrDefault(-1L)
+
     /**
      * Returns the latest release version of this fork as `X.Y.Z` (the leading `v` of the
      * GitHub tag is stripped so it can be compared with [currentVersion]).

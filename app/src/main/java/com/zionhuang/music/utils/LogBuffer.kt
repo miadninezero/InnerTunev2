@@ -100,7 +100,7 @@ object LogBuffer {
 
         val export = StringBuilder()
         export.appendLine("InnerTune log export - ${Date()}")
-        export.appendLine("App: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        export.appendLine("App: ${Updater.currentVersion(context)} (${Updater.currentVersionCode(context)})")
         export.appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
         export.appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
 
